@@ -46,6 +46,9 @@ type UndoItem struct {
 	Class   UndoClass
 	// Reason explains a class other than ready.
 	Reason string
+	// After is the line of a later move that took this file away from From
+	// again, or 0. That move must be undone first for this one to run.
+	After int
 }
 
 // UndoCounts counts the items per class.
@@ -121,19 +124,7 @@ func BuildUndoPlan(log MoveLog) (UndoPlan, error) {
 		if planned, ok := state[key]; ok {
 			return planned, nil, true, nil
 		}
-		info, err := os.Lstat(path)
-		if errors.Is(err, os.ErrNotExist) {
-			return undoPathState{}, nil, false, nil
-		}
-		if err != nil {
-			// A file where a parent folder should be also means "not here";
-			// the parent check reports it.
-			if blocker, blockerErr := undoParentBlocker(path); blockerErr == nil && blocker != "" {
-				return undoPathState{}, nil, false, nil
-			}
-			return undoPathState{}, nil, false, fmt.Errorf("inspect %q: %w", path, err)
-		}
-		return undoPathState{exists: true, size: info.Size()}, info, false, nil
+		return diskUndoLookup(path)
 	}
 	setState := func(path string, value undoPathState) {
 		state[undoPathKey(path)] = value
@@ -155,6 +146,7 @@ func BuildUndoPlan(log MoveLog) (UndoPlan, error) {
 		move := log.Moves[index]
 		item := UndoItem{Line: move.Line, Category: move.Category, From: move.Destination, To: move.Source, Size: move.Size, HasSize: move.HasSize}
 		if next := movedOnBy[index]; next >= 0 {
+			item.After = log.Moves[next].Line
 			// The file only comes back to From if the later move is undone
 			// first; whatever is at From otherwise is not this file.
 			if planned, ok := state[undoPathKey(item.From)]; !ok || !planned.exists || planned.line != log.Moves[next].Line {
@@ -242,6 +234,24 @@ func classifyUndoItem(item *UndoItem, lookup func(string) (undoPathState, os.Fil
 	}
 	item.Class = UndoReady
 	return nil
+}
+
+// diskUndoLookup reports what is at path on disk now. A missing path, or one
+// with a file where a parent folder should be, does not exist.
+func diskUndoLookup(path string) (undoPathState, os.FileInfo, bool, error) {
+	info, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return undoPathState{}, nil, false, nil
+	}
+	if err != nil {
+		// A file where a parent folder should be also means "not here"; the
+		// parent check reports it.
+		if blocker, blockerErr := undoParentBlocker(path); blockerErr == nil && blocker != "" {
+			return undoPathState{}, nil, false, nil
+		}
+		return undoPathState{}, nil, false, fmt.Errorf("inspect %q: %w", path, err)
+	}
+	return undoPathState{exists: true, size: info.Size()}, info, false, nil
 }
 
 // undoParentBlocker returns the nearest existing parent of path that is not a

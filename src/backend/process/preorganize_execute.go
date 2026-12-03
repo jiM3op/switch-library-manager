@@ -70,7 +70,7 @@ func ExecutePreOrganizePlan(plan PreOrganizePlan, scanned *db.LocalSwitchFilesDB
 	}
 
 	started := preOrganizeNow()
-	logFile, err := createPreOrganizeLog(logFolder, started)
+	logFile, err := createMoveLog(logFolder, "pre-organize", started)
 	if err != nil {
 		return result, err
 	}
@@ -114,10 +114,10 @@ func ExecutePreOrganizePlan(plan PreOrganizePlan, scanned *db.LocalSwitchFilesDB
 	return result, nil
 }
 
-// createPreOrganizeLog creates a new log file and never overwrites one: when
-// the name is taken, a number is added (-2, -3, ...).
-func createPreOrganizeLog(folder string, started time.Time) (*os.File, error) {
-	stem := "pre-organize-" + started.Format("20060102-150405")
+// createMoveLog creates a new log file named <kind>-YYYYMMDD-HHMMSS.log and
+// never overwrites one: when the name is taken, a number is added (-2, -3, ...).
+func createMoveLog(folder, kind string, started time.Time) (*os.File, error) {
+	stem := kind + "-" + started.Format("20060102-150405")
 	for attempt := 1; attempt <= 100; attempt++ {
 		name := stem + ".log"
 		if attempt > 1 {
@@ -128,10 +128,10 @@ func createPreOrganizeLog(folder string, started time.Time) (*os.File, error) {
 			return file, nil
 		}
 		if !errors.Is(err, os.ErrExist) {
-			return nil, fmt.Errorf("create pre-organize log in %q: %w", folder, err)
+			return nil, fmt.Errorf("create %s log in %q: %w", kind, folder, err)
 		}
 	}
-	return nil, fmt.Errorf("create pre-organize log in %q: too many logs named %s", folder, stem)
+	return nil, fmt.Errorf("create %s log in %q: too many logs named %s", kind, folder, stem)
 }
 
 // logPath writes a path as it is, or Go-quoted when it holds a tab or line

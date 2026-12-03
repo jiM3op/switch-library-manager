@@ -240,7 +240,7 @@ func TestExecutePreOrganizePlanNeverOverwritesALog(t *testing.T) {
 	}
 
 	missing := filepath.Join(t.TempDir(), "missing")
-	if _, err := createPreOrganizeLog(missing, preOrganizeNow()); err == nil {
+	if _, err := createMoveLog(missing, "pre-organize", preOrganizeNow()); err == nil {
 		t.Fatal("log created in a missing folder")
 	}
 }
