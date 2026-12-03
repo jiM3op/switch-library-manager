@@ -23,7 +23,12 @@ func TestApplyTemplateTrailingDots(t *testing.T) {
 		{"Game...???", "Game"},
 		{"BIT.TRIP", "BIT.TRIP"},
 		{"Game... [{TITLE_ID}]", "Game... [0100E95004039000]"},
-		{".Game...", ".Game"},
+		{".Game...", "Game"},
+		// Leading dots and underscores, as in names taken from "._" files.
+		{"._DRAGON QUEST TREASURES - [{TITLE_ID}]", "DRAGON QUEST TREASURES - [0100E95004039000]"},
+		{"_. _Game", "Game"},
+		{".hack//G.U.", "hackG.U"},
+		{"._", ""},
 		{".", ""},
 		{"..", ""},
 		{"... . \t?", ""},

@@ -428,6 +428,9 @@ func applyTemplate(templateData map[string]string, useSafeNames bool, template s
 	// Filtering can expose dots or spaces that Windows cannot use at the end
 	// of a path component. Normalize before adding a suffix or file extension.
 	result = strings.TrimRight(result, ". ")
+	// A leading dot hides a file or folder on macOS and Linux, and "._" marks
+	// macOS metadata files, so names never start with a dot or underscore.
+	result = strings.TrimRight(strings.TrimLeft(result, "._ "), ". ")
 	if result != "" && nameTry > 0 {
 		result += "(" + strconv.Itoa(nameTry) + ")"
 	}
