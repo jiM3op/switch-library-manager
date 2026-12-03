@@ -25,6 +25,8 @@ export function GetOrganizationPreview():Promise<app.OrganizationPreview>;
 
 export function IsKeysFileAvailable():Promise<boolean>;
 
+export function ListMoveLogs():Promise<Array<app.MoveLogInfo>>;
+
 export function LoadSettings():Promise<settings.AppSettings>;
 
 export function OrganizeLibrary():Promise<app.OrganizationResult>;
@@ -33,9 +35,13 @@ export function PreOrganize(arg1:string,arg2:string,arg3:boolean):Promise<app.Pr
 
 export function PreviewPreOrganize(arg1:string):Promise<app.PreOrganizePreview>;
 
+export function PreviewUndo(arg1:string):Promise<app.UndoPreview>;
+
 export function RescanLibrary(arg1:boolean):Promise<app.LocalLibraryData>;
 
 export function Restart():Promise<void>;
+
+export function RunUndo(arg1:string,arg2:string,arg3:boolean):Promise<app.UndoResult>;
 
 export function SaveSettings(arg1:settings.AppSettings):Promise<app.SettingsSaveResult>;
 

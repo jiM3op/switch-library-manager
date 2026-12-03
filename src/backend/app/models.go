@@ -175,3 +175,77 @@ type PreOrganizeResult struct {
 	// Comparison is the compare folder compared again after the moves.
 	Comparison FolderComparisonData `json:"comparison"`
 }
+
+// MoveLogInfo describes one move log in the app data folder.
+type MoveLogInfo struct {
+	Name string `json:"name"`
+	// Kind is "pre-organize" or "undo".
+	Kind string `json:"kind"`
+	// Started is the start time in RFC 3339, or empty when unknown.
+	Started string `json:"started"`
+	Folder  string `json:"folder"`
+	Moves   int    `json:"moves"`
+	Planned int    `json:"planned"`
+	// State is "finished", "stopped" or "incomplete".
+	State  string `json:"state"`
+	Undone bool   `json:"undone"`
+	// Undoable is true for a readable pre-organize log not yet undone.
+	Undoable bool     `json:"undoable"`
+	Warnings []string `json:"warnings"`
+	// Error is set when the log cannot be read; the other fields may be empty.
+	Error string `json:"error"`
+}
+
+// UndoCounts counts a preview's moves per class.
+type UndoCounts struct {
+	Ready    int `json:"ready"`
+	Missing  int `json:"missing"`
+	Occupied int `json:"occupied"`
+	Changed  int `json:"changed"`
+	InPlace  int `json:"in_place"`
+}
+
+// UndoPreviewItem is one logged move seen backwards. From and To are relative
+// to the log's folder.
+type UndoPreviewItem struct {
+	Line   int    `json:"line"`
+	From   string `json:"from"`
+	To     string `json:"to"`
+	Reason string `json:"reason"`
+}
+
+// UndoGroup is the moves of one class: "ready", "missing", "occupied",
+// "changed" or "in_place", in the order undo handles them.
+type UndoGroup struct {
+	Class string            `json:"class"`
+	Items []UndoPreviewItem `json:"items"`
+}
+
+// UndoPreview is what PreviewUndo shows before anything is moved back.
+type UndoPreview struct {
+	LogName string     `json:"log_name"`
+	Folder  string     `json:"folder"`
+	State   string     `json:"state"`
+	Counts  UndoCounts `json:"counts"`
+	// Groups lists the classes that have moves, ready first.
+	Groups   []UndoGroup `json:"groups"`
+	Warnings []string    `json:"warnings"`
+	// LibraryOverlap is true when the folder is, holds or lies in a library
+	// folder, so undo changes the library.
+	LibraryOverlap bool `json:"library_overlap"`
+	// Fingerprint must be passed back to RunUndo unchanged.
+	Fingerprint string `json:"fingerprint"`
+}
+
+// UndoResult reports a completed undo.
+type UndoResult struct {
+	Moved int `json:"moved"`
+	// Skipped lists moves not made because the files changed after the
+	// preview, with the reason.
+	Skipped        []UndoPreviewItem `json:"skipped"`
+	UndoLogName    string            `json:"undo_log_name"`
+	RemovedFolders int               `json:"removed_folders"`
+	// LibraryChanged means files in a library folder moved: the saved library
+	// snapshot was cleared and the library should be rescanned.
+	LibraryChanged bool `json:"library_changed"`
+}

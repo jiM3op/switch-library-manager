@@ -42,6 +42,10 @@ export function IsKeysFileAvailable() {
   return window['go']['app']['App']['IsKeysFileAvailable']();
 }
 
+export function ListMoveLogs() {
+  return window['go']['app']['App']['ListMoveLogs']();
+}
+
 export function LoadSettings() {
   return window['go']['app']['App']['LoadSettings']();
 }
@@ -58,12 +62,20 @@ export function PreviewPreOrganize(arg1) {
   return window['go']['app']['App']['PreviewPreOrganize'](arg1);
 }
 
+export function PreviewUndo(arg1) {
+  return window['go']['app']['App']['PreviewUndo'](arg1);
+}
+
 export function RescanLibrary(arg1) {
   return window['go']['app']['App']['RescanLibrary'](arg1);
 }
 
 export function Restart() {
   return window['go']['app']['App']['Restart']();
+}
+
+export function RunUndo(arg1, arg2, arg3) {
+  return window['go']['app']['App']['RunUndo'](arg1, arg2, arg3);
 }
 
 export function SaveSettings(arg1) {

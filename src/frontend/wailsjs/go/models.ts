@@ -362,6 +362,38 @@ export namespace app {
 	
 	
 	
+	export class MoveLogInfo {
+	    name: string;
+	    kind: string;
+	    started: string;
+	    folder: string;
+	    moves: number;
+	    planned: number;
+	    state: string;
+	    undone: boolean;
+	    undoable: boolean;
+	    warnings: string[];
+	    error: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new MoveLogInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.kind = source["kind"];
+	        this.started = source["started"];
+	        this.folder = source["folder"];
+	        this.moves = source["moves"];
+	        this.planned = source["planned"];
+	        this.state = source["state"];
+	        this.undone = source["undone"];
+	        this.undoable = source["undoable"];
+	        this.warnings = source["warnings"];
+	        this.error = source["error"];
+	    }
+	}
 	export class OrganizationPreviewEntry {
 	    kind: string;
 	    path: string;
@@ -675,6 +707,159 @@ export namespace app {
 	        this.age_rating = source["age_rating"];
 	        this.rating_content = source["rating_content"];
 	    }
+	}
+	export class UndoCounts {
+	    ready: number;
+	    missing: number;
+	    occupied: number;
+	    changed: number;
+	    in_place: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new UndoCounts(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ready = source["ready"];
+	        this.missing = source["missing"];
+	        this.occupied = source["occupied"];
+	        this.changed = source["changed"];
+	        this.in_place = source["in_place"];
+	    }
+	}
+	export class UndoPreviewItem {
+	    line: number;
+	    from: string;
+	    to: string;
+	    reason: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new UndoPreviewItem(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.line = source["line"];
+	        this.from = source["from"];
+	        this.to = source["to"];
+	        this.reason = source["reason"];
+	    }
+	}
+	export class UndoGroup {
+	    class: string;
+	    items: UndoPreviewItem[];
+	
+	    static createFrom(source: any = {}) {
+	        return new UndoGroup(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.class = source["class"];
+	        this.items = this.convertValues(source["items"], UndoPreviewItem);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class UndoPreview {
+	    log_name: string;
+	    folder: string;
+	    state: string;
+	    counts: UndoCounts;
+	    groups: UndoGroup[];
+	    warnings: string[];
+	    library_overlap: boolean;
+	    fingerprint: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new UndoPreview(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.log_name = source["log_name"];
+	        this.folder = source["folder"];
+	        this.state = source["state"];
+	        this.counts = this.convertValues(source["counts"], UndoCounts);
+	        this.groups = this.convertValues(source["groups"], UndoGroup);
+	        this.warnings = source["warnings"];
+	        this.library_overlap = source["library_overlap"];
+	        this.fingerprint = source["fingerprint"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	export class UndoResult {
+	    moved: number;
+	    skipped: UndoPreviewItem[];
+	    undo_log_name: string;
+	    removed_folders: number;
+	    library_changed: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new UndoResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.moved = source["moved"];
+	        this.skipped = this.convertValues(source["skipped"], UndoPreviewItem);
+	        this.undo_log_name = source["undo_log_name"];
+	        this.removed_folders = source["removed_folders"];
+	        this.library_changed = source["library_changed"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 
 }
