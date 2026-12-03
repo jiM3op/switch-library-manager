@@ -37,6 +37,7 @@ Easily manage your switch game backups
 ### Compare folder
 
 - Compare any folder, such as a download folder, with your library (GUI **Compare** tab): lists the base games in it as new or already in the library, without moving or changing any files
+- [Pre-organize](docs/pre-organize.md) a compared folder with your library's organization settings before importing it: new games are arranged in place, updates and DLC for games you already own go into `_Updates only/`, after a preview of every move. Files never leave the folder, nothing is deleted, and each move is logged
 
 ### Organization
 
