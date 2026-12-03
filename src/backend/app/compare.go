@@ -22,45 +22,14 @@ func (a *App) CompareFolder(folder string) (FolderComparisonData, error) {
 	a.state.mu.Lock()
 	defer a.state.mu.Unlock()
 
-	folder = strings.TrimSpace(folder)
-	if folder == "" {
-		return FolderComparisonData{}, errors.New("choose a folder to compare")
-	}
-	if !filepath.IsAbs(folder) {
-		return FolderComparisonData{}, fmt.Errorf("folder %q is not a full path; choose it with Browse", folder)
-	}
-	folder = filepath.Clean(folder)
-	info, err := os.Stat(folder)
+	folder, settingsObj, err := a.prepareCompareLocked(folder)
 	if err != nil {
-		return FolderComparisonData{}, fmt.Errorf("open folder %q: %w", folder, err)
+		return FolderComparisonData{}, err
 	}
-	if !info.IsDir() {
-		return FolderComparisonData{}, fmt.Errorf("%q is not a folder", folder)
-	}
-	if a.state.switchDB == nil || a.state.localDB == nil || a.localDbManager == nil {
-		return FolderComparisonData{}, errCompareLibraryNotLoaded
-	}
-
-	settingsObj, err := settings.ReadSettings(a.baseFolder)
+	data, err := a.compareFolderLocked(folder, settingsObj)
 	if err != nil {
-		return FolderComparisonData{}, fmt.Errorf("load settings: %w", err)
+		return FolderComparisonData{}, err
 	}
-	libraryFolders := append([]string{settingsObj.Paths.LibraryFolder}, settingsObj.Paths.ScanFolders...)
-	overlaps, err := process.FolderOverlaps(folder, libraryFolders)
-	if err != nil {
-		// The warning is advisory; the read-only comparison can still run.
-		a.sugarLogger.Warnf("Unable to check whether %q overlaps the library folders: %v", folder, err)
-		overlaps = []process.FolderOverlap{}
-	}
-
-	scanned, err := a.localDbManager.ScanFoldersTransient([]string{folder}, progressReporter{app: a}, settingsObj.Scan.Recursive)
-	if err != nil {
-		return FolderComparisonData{}, fmt.Errorf("scan %q: %w", folder, err)
-	}
-	comparison := process.CompareFolderToLibrary(scanned, a.state.localDB, a.state.switchDB, process.FolderCompareOptions{
-		AllowUnicode:       settingsObj.Organization.AllowUnicodeFileNames,
-		TitleNameOverrides: settingsObj.TitleNameOverrides,
-	})
 
 	if settingsObj.Paths.LastCompareFolder != folder {
 		updated := normalizeSettings(*settingsObj)
@@ -70,7 +39,69 @@ func (a *App) CompareFolder(folder string) (FolderComparisonData, error) {
 			a.sugarLogger.Warnf("Unable to remember compare folder %q: %v", folder, err)
 		}
 	}
+	return data, nil
+}
 
+// prepareCompareLocked checks that folder is an existing absolute folder and
+// that the library is loaded, and reads the settings. It returns the cleaned
+// folder. The caller holds a.state.mu.
+func (a *App) prepareCompareLocked(folder string) (string, *settings.AppSettings, error) {
+	folder = strings.TrimSpace(folder)
+	if folder == "" {
+		return "", nil, errors.New("choose a folder to compare")
+	}
+	if !filepath.IsAbs(folder) {
+		return "", nil, fmt.Errorf("folder %q is not a full path; choose it with Browse", folder)
+	}
+	folder = filepath.Clean(folder)
+	info, err := os.Stat(folder)
+	if err != nil {
+		return "", nil, fmt.Errorf("open folder %q: %w", folder, err)
+	}
+	if !info.IsDir() {
+		return "", nil, fmt.Errorf("%q is not a folder", folder)
+	}
+	if a.state.switchDB == nil || a.state.localDB == nil || a.localDbManager == nil {
+		return "", nil, errCompareLibraryNotLoaded
+	}
+	settingsObj, err := settings.ReadSettings(a.baseFolder)
+	if err != nil {
+		return "", nil, fmt.Errorf("load settings: %w", err)
+	}
+	return folder, settingsObj, nil
+}
+
+// libraryFolders lists the library folder and the scan folders.
+func libraryFolders(settingsObj *settings.AppSettings) []string {
+	return append([]string{settingsObj.Paths.LibraryFolder}, settingsObj.Paths.ScanFolders...)
+}
+
+// scanCompareFolderLocked scans folder without changing the library snapshot.
+func (a *App) scanCompareFolderLocked(folder string, settingsObj *settings.AppSettings) (*db.LocalSwitchFilesDB, error) {
+	scanned, err := a.localDbManager.ScanFoldersTransient([]string{folder}, progressReporter{app: a}, settingsObj.Scan.Recursive)
+	if err != nil {
+		return nil, fmt.Errorf("scan %q: %w", folder, err)
+	}
+	return scanned, nil
+}
+
+// compareFolderLocked scans folder and compares it with the loaded library.
+// The caller holds a.state.mu.
+func (a *App) compareFolderLocked(folder string, settingsObj *settings.AppSettings) (FolderComparisonData, error) {
+	overlaps, err := process.FolderOverlaps(folder, libraryFolders(settingsObj))
+	if err != nil {
+		// The warning is advisory; the read-only comparison can still run.
+		a.sugarLogger.Warnf("Unable to check whether %q overlaps the library folders: %v", folder, err)
+		overlaps = []process.FolderOverlap{}
+	}
+	scanned, err := a.scanCompareFolderLocked(folder, settingsObj)
+	if err != nil {
+		return FolderComparisonData{}, err
+	}
+	comparison := process.CompareFolderToLibrary(scanned, a.state.localDB, a.state.switchDB, process.FolderCompareOptions{
+		AllowUnicode:       settingsObj.Organization.AllowUnicodeFileNames,
+		TitleNameOverrides: settingsObj.TitleNameOverrides,
+	})
 	return folderComparisonData(folder, scanned.NumFiles, comparison, overlaps, a.state.switchDB), nil
 }
 

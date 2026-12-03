@@ -50,6 +50,14 @@ export function OrganizeLibrary() {
   return window['go']['app']['App']['OrganizeLibrary']();
 }
 
+export function PreOrganize(arg1, arg2, arg3) {
+  return window['go']['app']['App']['PreOrganize'](arg1, arg2, arg3);
+}
+
+export function PreviewPreOrganize(arg1) {
+  return window['go']['app']['App']['PreviewPreOrganize'](arg1);
+}
+
 export function RescanLibrary(arg1) {
   return window['go']['app']['App']['RescanLibrary'](arg1);
 }

@@ -444,6 +444,170 @@ export namespace app {
 		}
 	}
 	
+	export class PreOrganizeConflict {
+	    source: string;
+	    destination: string;
+	    other_source: string;
+	    reason: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new PreOrganizeConflict(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.source = source["source"];
+	        this.destination = source["destination"];
+	        this.other_source = source["other_source"];
+	        this.reason = source["reason"];
+	    }
+	}
+	export class PreOrganizeMoveEntry {
+	    from: string;
+	    to: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new PreOrganizeMoveEntry(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.from = source["from"];
+	        this.to = source["to"];
+	    }
+	}
+	export class PreOrganizeGroup {
+	    category: string;
+	    folder: string;
+	    moves: PreOrganizeMoveEntry[];
+	
+	    static createFrom(source: any = {}) {
+	        return new PreOrganizeGroup(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.category = source["category"];
+	        this.folder = source["folder"];
+	        this.moves = this.convertValues(source["moves"], PreOrganizeMoveEntry);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	export class PreOrganizeUntouched {
+	    in_library: number;
+	    duplicates: number;
+	    old_updates: number;
+	    no_base_game: number;
+	    split_content: number;
+	    unrecognized: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new PreOrganizeUntouched(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.in_library = source["in_library"];
+	        this.duplicates = source["duplicates"];
+	        this.old_updates = source["old_updates"];
+	        this.no_base_game = source["no_base_game"];
+	        this.split_content = source["split_content"];
+	        this.unrecognized = source["unrecognized"];
+	    }
+	}
+	export class PreOrganizePreview {
+	    folder: string;
+	    groups: PreOrganizeGroup[];
+	    move_count: number;
+	    conflicts: PreOrganizeConflict[];
+	    untouched: PreOrganizeUntouched;
+	    fingerprint: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new PreOrganizePreview(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.folder = source["folder"];
+	        this.groups = this.convertValues(source["groups"], PreOrganizeGroup);
+	        this.move_count = source["move_count"];
+	        this.conflicts = this.convertValues(source["conflicts"], PreOrganizeConflict);
+	        this.untouched = this.convertValues(source["untouched"], PreOrganizeUntouched);
+	        this.fingerprint = source["fingerprint"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class PreOrganizeResult {
+	    moved: number;
+	    log_path: string;
+	    comparison: FolderComparisonData;
+	
+	    static createFrom(source: any = {}) {
+	        return new PreOrganizeResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.moved = source["moved"];
+	        this.log_path = source["log_path"];
+	        this.comparison = this.convertValues(source["comparison"], FolderComparisonData);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
 	export class SettingsSaveResult {
 	    settings: settings.AppSettings;
 	    restart_required: boolean;

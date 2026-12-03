@@ -118,3 +118,60 @@ type FolderOverlap struct {
 	Kind          string `json:"kind"`
 	LibraryFolder string `json:"library_folder"`
 }
+
+// PreOrganizePreview is the plan PreviewPreOrganize shows before anything is
+// moved. Paths are relative to Folder where they lie inside it.
+type PreOrganizePreview struct {
+	Folder string `json:"folder"`
+	// Groups holds the moves by category, in the order new_game,
+	// updates_only, no_base; empty categories are left out.
+	Groups    []PreOrganizeGroup    `json:"groups"`
+	MoveCount int                   `json:"move_count"`
+	Conflicts []PreOrganizeConflict `json:"conflicts"`
+	Untouched PreOrganizeUntouched  `json:"untouched"`
+	// Fingerprint must be passed back to PreOrganize unchanged.
+	Fingerprint string `json:"fingerprint"`
+}
+
+// PreOrganizeGroup is the moves of one category: "new_game",
+// "updates_only" or "no_base". Folder is the category's top folder relative
+// to the compare folder, or empty for new games.
+type PreOrganizeGroup struct {
+	Category string                 `json:"category"`
+	Folder   string                 `json:"folder"`
+	Moves    []PreOrganizeMoveEntry `json:"moves"`
+}
+
+// PreOrganizeMoveEntry is one planned move.
+type PreOrganizeMoveEntry struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+// PreOrganizeConflict is a planned move that cannot be made safely; any
+// conflict blocks the whole run.
+type PreOrganizeConflict struct {
+	Source      string `json:"source"`
+	Destination string `json:"destination"`
+	OtherSource string `json:"other_source"`
+	Reason      string `json:"reason"`
+}
+
+// PreOrganizeUntouched counts files that pre-organize leaves where they are.
+type PreOrganizeUntouched struct {
+	InLibrary    int `json:"in_library"`
+	Duplicates   int `json:"duplicates"`
+	OldUpdates   int `json:"old_updates"`
+	NoBaseGame   int `json:"no_base_game"`
+	SplitContent int `json:"split_content"`
+	Unrecognized int `json:"unrecognized"`
+}
+
+// PreOrganizeResult reports a completed pre-organize run.
+type PreOrganizeResult struct {
+	Moved int `json:"moved"`
+	// LogPath is the move log, or empty when nothing was moved.
+	LogPath string `json:"log_path"`
+	// Comparison is the compare folder compared again after the moves.
+	Comparison FolderComparisonData `json:"comparison"`
+}

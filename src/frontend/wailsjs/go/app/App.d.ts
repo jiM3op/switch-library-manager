@@ -29,6 +29,10 @@ export function LoadSettings():Promise<settings.AppSettings>;
 
 export function OrganizeLibrary():Promise<app.OrganizationResult>;
 
+export function PreOrganize(arg1:string,arg2:string,arg3:boolean):Promise<app.PreOrganizeResult>;
+
+export function PreviewPreOrganize(arg1:string):Promise<app.PreOrganizePreview>;
+
 export function RescanLibrary(arg1:boolean):Promise<app.LocalLibraryData>;
 
 export function Restart():Promise<void>;
