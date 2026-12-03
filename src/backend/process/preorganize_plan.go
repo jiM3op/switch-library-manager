@@ -232,14 +232,8 @@ func BuildPreOrganizePlan(
 
 	result := PreOrganizePlan{Root: compareRoot, Moves: make([]PreOrganizeMove, 0, len(merged.Moves)), Conflicts: merged.Conflicts, Untouched: untouched}
 	for _, move := range merged.Moves {
-		for _, path := range []string{move.Source, move.Destination} {
-			inside, err := organizationPathWithin(compareRoot, path)
-			if err != nil {
-				return PreOrganizePlan{}, fmt.Errorf("check %q: %w", path, err)
-			}
-			if !inside {
-				return PreOrganizePlan{}, fmt.Errorf("pre-organize refused: %q is outside the compare folder %q", path, compareRoot)
-			}
+		if err := checkPreOrganizeMoveInside(compareRoot, move); err != nil {
+			return PreOrganizePlan{}, err
 		}
 		key, _ := organizationPathKey(move.Source)
 		result.Moves = append(result.Moves, PreOrganizeMove{OrganizationMove: move, Category: categories[key]})
@@ -252,6 +246,21 @@ func BuildPreOrganizePlan(
 	})
 	result.Fingerprint = preOrganizeFingerprint(result)
 	return result, nil
+}
+
+// checkPreOrganizeMoveInside fails unless the move's source and destination
+// both lie inside root.
+func checkPreOrganizeMoveInside(root string, move OrganizationMove) error {
+	for _, path := range []string{move.Source, move.Destination} {
+		inside, err := organizationPathWithin(root, path)
+		if err != nil {
+			return fmt.Errorf("check %q: %w", path, err)
+		}
+		if !inside {
+			return fmt.Errorf("pre-organize refused: %q is outside the compare folder %q", path, root)
+		}
+	}
+	return nil
 }
 
 func checkPreOrganizeOptions(options settings.OrganizeOptions) error {

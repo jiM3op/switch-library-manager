@@ -470,6 +470,12 @@ func resolveOrganizationPath(path string) (string, error) {
 // fallback uses a best-effort destination check. Empty-folder cleanup runs inside
 // baseFolder only; scanFolders nested inside it are kept.
 func ExecuteOrganizationPlan(plan OrganizationPlan, localDB *db.LocalSwitchFilesDB, baseFolder string, options settings.OrganizeOptions, progress db.ProgressUpdater, scanFolders ...string) error {
+	return executeOrganizationPlan(plan, localDB, baseFolder, options, progress, nil, scanFolders...)
+}
+
+// executeOrganizationPlan is ExecuteOrganizationPlan with onMoved, when set,
+// called after each completed move. An error from onMoved stops the run.
+func executeOrganizationPlan(plan OrganizationPlan, localDB *db.LocalSwitchFilesDB, baseFolder string, options settings.OrganizeOptions, progress db.ProgressUpdater, onMoved func(OrganizationMove) error, scanFolders ...string) error {
 	if len(plan.Conflicts) > 0 {
 		return &OrganizationConflictsError{Conflicts: plan.Conflicts}
 	}
@@ -497,6 +503,11 @@ func ExecuteOrganizationPlan(plan OrganizationPlan, localDB *db.LocalSwitchFiles
 			return err
 		}
 		zap.S().Infof("Moved file: %s -> %s", move.Source, move.Destination)
+		if onMoved != nil {
+			if err := onMoved(move); err != nil {
+				return err
+			}
+		}
 	}
 	if options.DeleteEmptyFolders {
 		if err := deleteEmptyOrganizationFolders(baseFolder, scanFolders); err != nil {
