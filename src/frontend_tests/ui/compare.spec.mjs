@@ -166,3 +166,138 @@ for (const theme of ['light', 'dark']) for (const width of [1280, 800]) {
         await testInfo.attach('compare', {path: filename, contentType: 'image/png'});
     });
 }
+
+async function compareThenPreview(app, page, data = withLastFolder()) {
+    await app.open({data});
+    await app.tab('Compare');
+    await page.getByRole('button', {name: 'Compare', exact: true}).click();
+    await expect(compareRows(page)).toHaveCount(2);
+    await page.getByRole('button', {name: 'Pre-organize…'}).click();
+    await expect(page.locator('.preorganize-panel')).toBeVisible();
+}
+
+test('pre-organize previews the moves, then runs only on request and shows the log', async ({app, page}) => {
+    await compareThenPreview(app, page);
+    expect((await app.calls('PreviewPreOrganize'))[0].args).toEqual(['/synthetic/downloads']);
+    const panel = page.locator('.preorganize-panel');
+    await expect(page.locator('#preorganize-heading')).toBeFocused();
+    await expect(panel).toContainText('moved and renamed inside this folder');
+    await expect(panel).toContainText('No files are deleted and nothing leaves the folder.');
+    await expect(panel.locator('.preorganize-group-heading')).toHaveText([
+        'New games (2)',
+        'Updates and DLC for games in your library → _Updates only/ (1)'
+    ]);
+    await expect(panel.locator('.preorganize-moves tbody tr').first()).toContainText(
+        'Distant Demo [0100000000040000][v0].nsp' + 'Distant Demo [0100000000040000]/Distant Demo [0100000000040000][v0].nsp');
+    await expect(panel.locator('.preorganize-untouched')).toHaveText('Left where they are: 1 base game already in library, 1 unrecognized file.');
+    const deleteEmpty = page.getByLabel('Delete folders left empty afterwards (only inside this folder)');
+    await expect(deleteEmpty).not.toBeChecked();
+    expect(await app.calls('PreOrganize')).toHaveLength(0);
+
+    await deleteEmpty.check();
+    await app.queue('PreOrganize', [{defer: 'run'}]);
+    await page.getByRole('button', {name: 'Move 3 files'}).click();
+    await expect(page.locator('.wrapper')).toHaveClass(/is-loading/);
+    await expect(page.locator('.progress-type')).toHaveText('Pre-organizing folder...');
+    await app.resolve('run');
+    await app.ready();
+    expect((await app.calls('PreOrganize'))[0].args).toEqual(['/synthetic/downloads', 'synthetic-fingerprint', true]);
+
+    await expect(panel).toHaveCount(0);
+    const notice = page.locator('.compare-notice');
+    await expect(notice).toHaveClass(/alert-success/);
+    await expect(notice).toContainText('3 files were moved and renamed inside the folder. No files were deleted.');
+    await expect(notice).toContainText('Move log: /synthetic/data/pre-organize-20261203-101500.log');
+    await page.getByRole('button', {name: 'Show log in folder'}).click();
+    await app.called('ShowInFolder');
+    expect((await app.calls('ShowInFolder'))[0].args).toEqual(['/synthetic/data/pre-organize-20261203-101500.log']);
+    await expect(compareRows(page)).toHaveCount(2);
+    await expect(page.getByRole('button', {name: 'Pre-organize…'})).toBeEnabled();
+
+    // A new comparison clears the outcome.
+    await page.getByRole('button', {name: 'Compare', exact: true}).click();
+    await app.called('CompareFolder', 2);
+    await expect(notice).toHaveCount(0);
+});
+
+test('cancelling the preview moves nothing and forgets the checkbox', async ({app, page}) => {
+    await compareThenPreview(app, page);
+    await page.getByLabel('Delete folders left empty afterwards (only inside this folder)').check();
+    await page.getByRole('button', {name: 'Cancel'}).click();
+    await expect(page.locator('.preorganize-panel')).toHaveCount(0);
+    await expect(page.getByRole('button', {name: 'Pre-organize…'})).toBeFocused();
+    await page.getByRole('button', {name: 'Pre-organize…'}).click();
+    await expect(page.getByLabel('Delete folders left empty afterwards (only inside this folder)')).not.toBeChecked();
+    expect(await app.calls('PreOrganize')).toHaveLength(0);
+});
+
+test('conflicts and empty plans block the run; overlaps disable pre-organize', async ({app, page}) => {
+    const data = withLastFolder();
+    await app.open({data});
+    await app.tab('Compare');
+    await page.getByRole('button', {name: 'Compare', exact: true}).click();
+    await app.queue('PreviewPreOrganize', [{result: fixtures.blockedPreOrganize}]);
+    await page.getByRole('button', {name: 'Pre-organize…'}).click();
+    const conflicts = page.locator('.preorganize-conflicts');
+    await expect(conflicts).toContainText('Pre-organize is blocked: 1 file conflict.');
+    await expect(conflicts).toContainText('Distant Demo copy.nsp → Distant Demo [0100000000040000]/Distant Demo [0100000000040000][v0].nsp: multiple files would be organized to the same destination (also Distant Demo [0100000000040000][v0].nsp)');
+    await expect(page.getByRole('button', {name: 'Move 1 file'})).toBeDisabled();
+    await expect(page.getByLabel('Delete folders left empty afterwards (only inside this folder)')).toBeDisabled();
+    await page.getByRole('button', {name: 'Cancel'}).click();
+
+    const empty = {...structuredClone(fixtures.preOrganizePreview), groups: [], move_count: 0};
+    await app.queue('PreviewPreOrganize', [{result: empty}]);
+    await page.getByRole('button', {name: 'Pre-organize…'}).click();
+    await expect(page.locator('.preorganize-panel')).toContainText('Everything is already in place; nothing needs moving.');
+    await expect(page.getByRole('button', {name: 'Move 0 files'})).toBeDisabled();
+    await page.getByRole('button', {name: 'Cancel'}).click();
+    expect(await app.calls('PreOrganize')).toHaveLength(0);
+
+    const overlapping = {...structuredClone(fixtures.comparison), overlaps: [{kind: 'contains', library_folder: '/synthetic/downloads/library'}]};
+    await app.queue('CompareFolder', [{result: overlapping}]);
+    await page.getByRole('button', {name: 'Compare', exact: true}).click();
+    await expect(page.locator('.compare-overlap')).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Pre-organize…'})).toBeDisabled();
+    await expect(page.locator('#compare-preorganize-reason')).toHaveText('Pre-organize is off because this folder overlaps a library folder.');
+    expect(await app.calls('PreviewPreOrganize')).toHaveLength(2);
+});
+
+test('preview and run errors are shown in the tab', async ({app, page}) => {
+    await app.open({data: withLastFolder()});
+    await app.tab('Compare');
+    await page.getByRole('button', {name: 'Compare', exact: true}).click();
+    await app.queue('PreviewPreOrganize', [{error: "the library's organization settings neither rename files nor create a folder per game"}]);
+    await page.getByRole('button', {name: 'Pre-organize…'}).click();
+    await expect(page.locator('.compare-notice')).toHaveClass(/alert-danger/);
+    await expect(page.locator('.compare-notice')).toContainText('neither rename files nor create a folder per game');
+    await expect(page.locator('.preorganize-panel')).toHaveCount(0);
+    await app.ready();
+
+    await page.getByRole('button', {name: 'Pre-organize…'}).click();
+    await expect(page.locator('.preorganize-panel')).toBeVisible();
+    await expect(page.locator('.compare-notice')).toHaveCount(0);
+    await app.queue('PreOrganize', [{error: 'the folder "/synthetic/downloads" changed since the preview; preview again before pre-organizing'}]);
+    await page.getByRole('button', {name: 'Move 3 files'}).click();
+    await expect(page.locator('.compare-notice')).toContainText('Pre-organize did not finish: the folder "/synthetic/downloads" changed since the preview');
+    await expect(page.locator('.compare-notice')).toContainText('Select Compare to see the folder as it is now.');
+    await expect(page.locator('.preorganize-panel')).toHaveCount(0);
+    await expect(page.getByRole('button', {name: 'Show log in folder'})).toHaveCount(0);
+});
+
+for (const theme of ['light', 'dark']) for (const width of [1280, 800]) {
+    test(`pre-organize layout ${theme} ${width}`, async ({app, page}, testInfo) => {
+        const data = withLastFolder();
+        data.settings.gui.theme = theme;
+        await page.setViewportSize({width, height: width === 800 ? 600 : 800});
+        await compareThenPreview(app, page, data);
+        for (const selector of ['.preorganize-panel', '.preorganize-moves', '#preorganize-delete-empty', '.preorganize-cancel', '.preorganize-run']) {
+            const box = await page.locator(selector).first().boundingBox();
+            expect(box, selector).not.toBeNull();
+            expect(box.x, selector).toBeGreaterThanOrEqual(0);
+            expect(box.x + box.width, selector).toBeLessThanOrEqual(width + 1);
+        }
+        const filename = testInfo.outputPath(`preorganize-${theme}-${width}.png`);
+        await page.screenshot({path: filename, fullPage: true});
+        await testInfo.attach('preorganize', {path: filename, contentType: 'image/png'});
+    });
+}

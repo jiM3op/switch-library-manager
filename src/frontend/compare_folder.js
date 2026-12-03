@@ -68,3 +68,53 @@ export function compareTypeText(row) {
     if (row?.multi_content) parts.push("multi-content");
     return parts.join(", ");
 }
+
+// Pre-organize: Go builds and runs the plan; these only describe it.
+
+// Why Pre-organize is unavailable for a comparison, or "" when it can run.
+export function preOrganizeUnavailableReason(result) {
+    if (!result) return "Compare the folder first.";
+    if ((result.overlaps || []).length) return "Pre-organize is off because this folder overlaps a library folder.";
+    return "";
+}
+
+const PRE_ORGANIZE_GROUPS = {
+    new_game: "New games",
+    updates_only: "Updates and DLC for games in your library",
+    no_base: "Updates and DLC without a base game"
+};
+
+export function preOrganizeGroupLabel(group) {
+    const label = PRE_ORGANIZE_GROUPS[group?.category] || "Other files";
+    return group?.folder ? label + " → " + group.folder + "/" : label;
+}
+
+// One clause per nonzero count, e.g. "1 already in library, 2 duplicates".
+export function preOrganizeUntouchedText(untouched) {
+    const items = [
+        [untouched?.in_library, "base game already in library", "base games already in library"],
+        [untouched?.duplicates, "duplicate", "duplicates"],
+        [untouched?.old_updates, "older update", "older updates"],
+        [untouched?.no_base_game, "update/DLC without a base game (turned off in Settings)", "updates/DLC without a base game (turned off in Settings)"],
+        [untouched?.split_content, "split update/DLC file", "split update/DLC files"],
+        [untouched?.unrecognized, "unrecognized file", "unrecognized files"]
+    ];
+    const parts = items.filter(([count]) => Number(count) > 0).map(([count, one, many]) => plural(Number(count), one, many));
+    return parts.length ? parts.join(", ") + "." : "Nothing.";
+}
+
+export function preOrganizeConflictText(conflict) {
+    let text = (conflict?.source || "") + " → " + (conflict?.destination || "") + ": " + (conflict?.reason || "conflict");
+    if (conflict?.other_source && conflict.other_source !== conflict.source) text += " (also " + conflict.other_source + ")";
+    return text;
+}
+
+export function preOrganizeRunLabel(preview) {
+    return "Move " + plural(Number(preview?.move_count) || 0, "file", "files");
+}
+
+export function preOrganizeResultText(result) {
+    const moved = Number(result?.moved) || 0;
+    if (!moved) return "Nothing needed moving.";
+    return plural(moved, "file was", "files were") + " moved and renamed inside the folder. No files were deleted.";
+}

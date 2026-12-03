@@ -341,6 +341,81 @@ body {
     overflow-wrap: anywhere;
 }
 
+#compare .compare-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+#compare .compare-notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    overflow-wrap: anywhere;
+}
+
+#compare .compare-notice code {
+    color: inherit;
+}
+
+#compare .preorganize-panel {
+    margin-bottom: 1rem;
+    padding: 1.25rem;
+    border: 1px solid var(--bs-primary-border-subtle);
+    border-radius: var(--bs-border-radius);
+    background: var(--bs-tertiary-bg);
+}
+
+#compare .preorganize-panel h5:focus {
+    outline: none;
+}
+
+#compare .preorganize-panel code {
+    overflow-wrap: anywhere;
+    color: var(--bs-body-color);
+}
+
+#compare .preorganize-conflicts code {
+    color: inherit;
+}
+
+#compare .preorganize-group-heading {
+    margin-top: 1rem;
+}
+
+#compare .preorganize-moves {
+    max-height: 16rem;
+    overflow: auto;
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    background: var(--bs-body-bg);
+}
+
+#compare .preorganize-moves table {
+    table-layout: fixed;
+}
+
+#compare .preorganize-moves thead th {
+    position: sticky;
+    top: 0;
+    background: var(--bs-body-bg);
+}
+
+#compare .preorganize-untouched {
+    margin: 0.75rem 0;
+}
+
+#compare .preorganize-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
+
 .compare-status {
     font-weight: 600;
 }
@@ -1029,7 +1104,8 @@ body {
         width: 6rem;
     }
 
-    #compare .compare-section {
+    #compare .compare-section,
+    #compare .preorganize-panel {
         padding: 0.75rem;
     }
 

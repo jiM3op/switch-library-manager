@@ -11,6 +11,8 @@ import {
     IsKeysFileAvailable,
     LoadSettings,
     OrganizeLibrary,
+    PreOrganize,
+    PreviewPreOrganize,
     Restart,
     RescanLibrary,
     SaveSettings,
@@ -45,6 +47,12 @@ import {
     compareSummaryText,
     compareTypeText,
     normalizeCompareFilter,
+    preOrganizeConflictText,
+    preOrganizeGroupLabel,
+    preOrganizeResultText,
+    preOrganizeRunLabel,
+    preOrganizeUnavailableReason,
+    preOrganizeUntouchedText,
 } from './compare_folder.js'
 import { DATE_FORMAT_PRESETS, dateFormatError, formatDate, dateColumnOptions } from './date_format.js'
 import {
@@ -90,7 +98,9 @@ $(function () {
         organizationPreview: undefined,
         libraryRefreshError: undefined,
         // Compare tab: folder field, last result or error, and the status filter.
-        compare: {folder: undefined, result: undefined, error: undefined, filter: "all", generation: undefined},
+        // preOrganize is the plan being reviewed; notice is the last pre-organize outcome.
+        compare: {folder: undefined, result: undefined, error: undefined, filter: "all", generation: undefined,
+            preOrganize: undefined, deleteEmptyFolders: false, notice: undefined},
         platform: undefined,
         keys:false
     };
@@ -1483,6 +1493,9 @@ $(function () {
                 stale: Boolean(result) && compare.generation !== libraryDataGeneration,
                 summary: result ? compareSummaryText(result.summary) : "",
                 overlaps: (result?.overlaps || []).map(overlap => ({message: compareOverlapMessage(overlap)})),
+                notice: compare.notice,
+                preOrganizeUnavailable: preOrganizeUnavailableReason(result),
+                ...preOrganizeView(compare.preOrganize, compare.deleteEmptyFolders),
                 filters: COMPARE_FILTERS.map(item => ({...item, count: counts[item.value], checked: item.value === filter}))
             }));
             const rows = result?.rows || [];
@@ -1523,6 +1536,93 @@ $(function () {
             }, "games"), "compare_folder");
         }
 
+        function preOrganizeView(preview, deleteEmptyFolders) {
+            if (!preview) return {preOrganize: undefined};
+            const conflicts = preview.conflicts || [];
+            return {
+                preOrganize: preview,
+                groups: (preview.groups || []).map(group => ({label: preOrganizeGroupLabel(group), moves: group.moves || []})),
+                conflicts: conflicts.map(conflict => ({text: preOrganizeConflictText(conflict)})),
+                conflictSummary: conflicts.length === 1 ? "1 file conflict" : conflicts.length + " file conflicts",
+                untouched: preOrganizeUntouchedText(preview.untouched),
+                canRun: !conflicts.length && Number(preview.move_count) > 0,
+                runLabel: preOrganizeRunLabel(preview),
+                deleteEmptyFolders
+            };
+        }
+
+        function refreshCompareTab(focusSelector) {
+            if (restartRequired || activeTabTarget !== "#compare") return;
+            loadTab("#compare");
+            if (focusSelector) document.querySelector(focusSelector)?.focus();
+        }
+
+        function requestPreOrganizePreview() {
+            const folder = state.compare.result?.folder;
+            if (commandsBlocked() || openDialog() || !folder || preOrganizeUnavailableReason(state.compare.result)) return;
+            comparePending = true;
+            state.compare = {...state.compare, notice: undefined, preOrganize: undefined, deleteEmptyFolders: false};
+            showProgress("Planning pre-organize...");
+            let focus = ".compare-notice";
+            return PreviewPreOrganize(folder).then(preview => {
+                state.compare = {...state.compare, preOrganize: preview};
+                focus = "#preorganize-heading";
+            }).catch(error => {
+                state.compare = {...state.compare, notice: {kind: "danger", text: settingsErrorMessage(error)}};
+            }).finally(() => {
+                comparePending = false;
+                hideProgress();
+                refreshCompareTab(focus);
+            });
+        }
+
+        function requestPreOrganize() {
+            const preview = state.compare.preOrganize;
+            if (commandsBlocked() || openDialog() || !preview || !preOrganizeView(preview).canRun) return;
+            comparePending = true;
+            const generation = libraryDataGeneration;
+            showProgress("Pre-organizing folder...");
+            return PreOrganize(preview.folder, preview.fingerprint, Boolean(state.compare.deleteEmptyFolders)).then(result => {
+                state.compare = {
+                    ...state.compare,
+                    folder: result.comparison.folder,
+                    result: result.comparison,
+                    error: undefined,
+                    generation,
+                    notice: {kind: "success", text: preOrganizeResultText(result), logPath: result.log_path || undefined}
+                };
+            }).catch(error => {
+                state.compare = {
+                    ...state.compare,
+                    notice: {kind: "danger", text: "Pre-organize did not finish: " + settingsErrorMessage(error) + " Select Compare to see the folder as it is now."}
+                };
+            }).finally(() => {
+                state.compare = {...state.compare, preOrganize: undefined, deleteEmptyFolders: false};
+                comparePending = false;
+                hideProgress();
+                refreshCompareTab(".compare-notice");
+            });
+        }
+
+        $("body").on("click", ".compare-preorganize", () => requestPreOrganizePreview());
+
+        $("body").on("click", ".preorganize-run", () => requestPreOrganize());
+
+        $("body").on("click", ".preorganize-cancel", () => {
+            if (comparePending) return;
+            state.compare = {...state.compare, preOrganize: undefined, deleteEmptyFolders: false};
+            refreshCompareTab(".compare-preorganize");
+        });
+
+        $("body").on("change", "#preorganize-delete-empty", e => {
+            state.compare.deleteEmptyFolders = e.currentTarget.checked;
+        });
+
+        $("body").on("click", ".compare-show-log", () => {
+            const logPath = state.compare.notice?.logPath;
+            if (logPath) ShowInFolder(logPath).catch(error => showError(error.message));
+        });
+
         function requestCompare(folder) {
             if (commandsBlocked() || openDialog()) return;
             folder = String(folder ?? "").trim();
@@ -1536,11 +1636,13 @@ $(function () {
             const generation = libraryDataGeneration;
             showProgress("Comparing folder with the library...");
             return CompareFolder(folder).then(result => {
-                state.compare = {...state.compare, folder: result.folder, result, error: undefined, generation};
+                state.compare = {...state.compare, folder: result.folder, result, error: undefined, generation,
+                    preOrganize: undefined, deleteEmptyFolders: false, notice: undefined};
                 state.settings.paths.last_compare_folder = result.folder;
                 if (state.settingsDraft) state.settingsDraft.paths.last_compare_folder = result.folder;
             }).catch(error => {
-                state.compare = {...state.compare, result: undefined, error: settingsErrorMessage(error)};
+                state.compare = {...state.compare, result: undefined, error: settingsErrorMessage(error),
+                    preOrganize: undefined, deleteEmptyFolders: false, notice: undefined};
             }).finally(() => {
                 comparePending = false;
                 hideProgress();

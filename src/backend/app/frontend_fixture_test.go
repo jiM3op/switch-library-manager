@@ -29,6 +29,9 @@ type frontendFixture struct {
 	BlockedOrganization OrganizationResult        `json:"blockedOrganization"`
 	Progress            ProgressUpdate            `json:"progress"`
 	Comparison          FolderComparisonData      `json:"comparison"`
+	PreOrganizePreview  PreOrganizePreview        `json:"preOrganizePreview"`
+	BlockedPreOrganize  PreOrganizePreview        `json:"blockedPreOrganize"`
+	PreOrganizeResult   PreOrganizeResult         `json:"preOrganizeResult"`
 }
 
 func TestFrontendFixtureContracts(t *testing.T) {
@@ -70,6 +73,36 @@ func TestFrontendFixtureContracts(t *testing.T) {
 			NumFiles: 5,
 		},
 	}
+	fixture.PreOrganizePreview = PreOrganizePreview{
+		Folder: "/synthetic/downloads",
+		Groups: []PreOrganizeGroup{
+			{Category: "new_game", Folder: "", Moves: []PreOrganizeMoveEntry{
+				{From: "Distant Demo [0100000000040000][v0].nsp", To: "Distant Demo [0100000000040000]/Distant Demo [0100000000040000][v0].nsp"},
+				{From: "Elm Escape.nsz", To: "Elm Escape [0100000000050000]/Elm Escape [0100000000050000][v0].nsz"},
+			}},
+			{Category: "updates_only", Folder: "_Updates only", Moves: []PreOrganizeMoveEntry{
+				{From: "amber-update.nsp", To: "_Updates only/Amber Adventure [0100000000010000]/Updates/Amber Adventure [0100000000010800][v65536].nsp"},
+			}},
+		},
+		MoveCount:   3,
+		Conflicts:   []PreOrganizeConflict{},
+		Untouched:   PreOrganizeUntouched{InLibrary: 1, Unrecognized: 1},
+		Fingerprint: "synthetic-fingerprint",
+	}
+	fixture.BlockedPreOrganize = PreOrganizePreview{
+		Folder: "/synthetic/downloads",
+		Groups: []PreOrganizeGroup{{Category: "new_game", Folder: "", Moves: []PreOrganizeMoveEntry{
+			{From: "Distant Demo [0100000000040000][v0].nsp", To: "Distant Demo [0100000000040000]/Distant Demo [0100000000040000][v0].nsp"},
+		}}},
+		MoveCount: 1,
+		Conflicts: []PreOrganizeConflict{{
+			Source: "Distant Demo copy.nsp", Destination: "Distant Demo [0100000000040000]/Distant Demo [0100000000040000][v0].nsp",
+			OtherSource: "Distant Demo [0100000000040000][v0].nsp", Reason: "multiple files would be organized to the same destination",
+		}},
+		Untouched:   PreOrganizeUntouched{},
+		Fingerprint: "synthetic-blocked-fingerprint",
+	}
+	fixture.PreOrganizeResult = PreOrganizeResult{Moved: 3, LogPath: "/synthetic/data/pre-organize-20261203-101500.log", Comparison: fixture.Comparison}
 	fixture.SettingsSaved = SettingsSaveResult{Settings: fixture.Settings, RestartReasons: []string{}}
 	fixture.GameNameSaved = GameNameOverrideResult{TitleNameOverrides: map[string]string{}, Library: library, Details: fixture.Details}
 	restartSettings := fixture.Settings

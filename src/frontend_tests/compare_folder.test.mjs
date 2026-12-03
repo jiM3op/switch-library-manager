@@ -9,6 +9,12 @@ import {
     compareSummaryText,
     compareTypeText,
     normalizeCompareFilter,
+    preOrganizeConflictText,
+    preOrganizeGroupLabel,
+    preOrganizeResultText,
+    preOrganizeRunLabel,
+    preOrganizeUnavailableReason,
+    preOrganizeUntouchedText,
 } from "../frontend/compare_folder.js";
 
 test("summary counts base games and mentions ignored and skipped files only when present", () => {
@@ -50,4 +56,33 @@ test("row actions show the compared file and, for owned games, the library copy"
     ]);
     assert.deepEqual(compareRowActions({status: "in_library", path: ""}), []);
     assert.deepEqual(compareRowActions(undefined), []);
+});
+
+test("pre-organize is offered only for a comparison without library overlaps", () => {
+    assert.equal(preOrganizeUnavailableReason(undefined), "Compare the folder first.");
+    assert.equal(preOrganizeUnavailableReason({overlaps: []}), "");
+    assert.equal(preOrganizeUnavailableReason({}), "");
+    assert.match(preOrganizeUnavailableReason({overlaps: [{kind: "inside"}]}), /overlaps a library folder/);
+});
+
+test("pre-organize groups name their category and target folder", () => {
+    assert.equal(preOrganizeGroupLabel({category: "new_game", folder: ""}), "New games");
+    assert.equal(preOrganizeGroupLabel({category: "updates_only", folder: "_Updates only"}), "Updates and DLC for games in your library → _Updates only/");
+    assert.equal(preOrganizeGroupLabel({category: "no_base", folder: "_No base game"}), "Updates and DLC without a base game → _No base game/");
+    assert.equal(preOrganizeGroupLabel({category: "surprise"}), "Other files");
+});
+
+test("pre-organize texts count untouched files, conflicts, moves and results", () => {
+    assert.equal(preOrganizeUntouchedText({in_library: 1, duplicates: 2, old_updates: 0, no_base_game: 1, split_content: 0, unrecognized: 3}),
+        "1 base game already in library, 2 duplicates, 1 update/DLC without a base game (turned off in Settings), 3 unrecognized files.");
+    assert.equal(preOrganizeUntouchedText({old_updates: 1, split_content: 2}), "1 older update, 2 split update/DLC files.");
+    assert.equal(preOrganizeUntouchedText(undefined), "Nothing.");
+    assert.equal(preOrganizeConflictText({source: "a.nsp", destination: "A/a.nsp", other_source: "b.nsp", reason: "same destination"}),
+        "a.nsp → A/a.nsp: same destination (also b.nsp)");
+    assert.equal(preOrganizeConflictText({source: "a.nsp", destination: "A/a.nsp", other_source: "a.nsp", reason: ""}), "a.nsp → A/a.nsp: conflict");
+    assert.equal(preOrganizeRunLabel({move_count: 1}), "Move 1 file");
+    assert.equal(preOrganizeRunLabel({move_count: 4}), "Move 4 files");
+    assert.equal(preOrganizeResultText({moved: 0}), "Nothing needed moving.");
+    assert.equal(preOrganizeResultText({moved: 1}), "1 file was moved and renamed inside the folder. No files were deleted.");
+    assert.equal(preOrganizeResultText({moved: 3}), "3 files were moved and renamed inside the folder. No files were deleted.");
 });

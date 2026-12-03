@@ -592,6 +592,56 @@
               {{/for}}
               <p class="compare-summary" role="status">{{>summary}}</p>
               <p class="compare-folder-name text-secondary">Folder: <code>{{>result.folder}}</code></p>
+              {{if notice}}
+                <div class="alert alert-{{:notice.kind}} compare-notice" role="status">
+                  <span>{{>notice.text}}</span>
+                  {{if notice.logPath}}
+                    <span class="compare-notice-log">Move log: <code>{{>notice.logPath}}</code></span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary compare-show-log">Show log in folder</button>
+                  {{/if}}
+                </div>
+              {{/if}}
+              {{if !preOrganize}}
+                <div class="compare-actions">
+                  <button type="button" class="btn btn-outline-primary compare-preorganize" {{if preOrganizeUnavailable}}disabled aria-describedby="compare-preorganize-reason"{{/if}}>Pre-organize…</button>
+                  {{if preOrganizeUnavailable}}<span id="compare-preorganize-reason" class="text-secondary">{{>preOrganizeUnavailable}}</span>{{/if}}
+                </div>
+              {{else}}
+                <section class="preorganize-panel" aria-labelledby="preorganize-heading">
+                  <h5 id="preorganize-heading" tabindex="-1">Pre-organize this folder</h5>
+                  <p>Files in <code>{{>preOrganize.folder}}</code> will be moved and renamed <strong>inside this folder</strong> with your library's organization settings. No files are deleted and nothing leaves the folder. Every move is written to a log next to slm.log.</p>
+                  {{if preOrganize.conflicts.length}}
+                    <div class="alert alert-danger preorganize-conflicts" role="alert">
+                      <p class="mb-1">Pre-organize is blocked: {{>conflictSummary}}. Rename or remove these files, then preview again.</p>
+                      <ul class="mb-0">
+                        {{for conflicts}}<li><code>{{>text}}</code></li>{{/for}}
+                      </ul>
+                    </div>
+                  {{else !preOrganize.move_count}}
+                    <div class="alert alert-info" role="status">Everything is already in place; nothing needs moving.</div>
+                  {{/if}}
+                  {{for groups}}
+                    <h6 class="preorganize-group-heading">{{>label}} ({{:moves.length}})</h6>
+                    <div class="preorganize-moves">
+                      <table class="table table-sm align-middle mb-0">
+                        <thead><tr><th scope="col">Now</th><th scope="col">After</th></tr></thead>
+                        <tbody>
+                          {{for moves}}<tr><td><code>{{>from}}</code></td><td><code>{{>to}}</code></td></tr>{{/for}}
+                        </tbody>
+                      </table>
+                    </div>
+                  {{/for}}
+                  <p class="preorganize-untouched text-secondary">Left where they are: {{>untouched}}</p>
+                  <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="preorganize-delete-empty" {{if deleteEmptyFolders}}checked{{/if}} {{if !canRun}}disabled{{/if}}>
+                    <label class="form-check-label" for="preorganize-delete-empty">Delete folders left empty afterwards (only inside this folder)</label>
+                  </div>
+                  <div class="preorganize-buttons">
+                    <button type="button" class="btn btn-outline-secondary preorganize-cancel">Cancel</button>
+                    <button type="button" class="btn btn-primary preorganize-run" {{if !canRun}}disabled{{/if}}>{{>runLabel}}</button>
+                  </div>
+                </section>
+              {{/if}}
               {{if result.rows.length}}
                 <div class="btn-group compare-filter" role="group" aria-label="Show games">
                   {{for filters}}
