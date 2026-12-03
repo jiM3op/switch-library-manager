@@ -578,6 +578,7 @@
               </div>
             </form>
           </section>
+          <div id="compare-history"></div>
           <div id="compare-result" class="compare-result">
             {{if !libraryReady}}
               <div class="alert alert-warning" role="status">The library is not loaded yet. Wait for the library scan to finish, or rescan it from the Organize tab, then compare.</div>
@@ -664,6 +665,91 @@
                 <button type="button" class="btn btn-outline-primary folder-set">Set Folder</button>
           </div>
       {{/if}}
+    </script>
+
+    <script id="historyTemplate" type="text/x-jsrender">
+      <details class="compare-history" {{if open}}open{{/if}}>
+        <summary>Pre-organize history{{if count}} ({{:count}}){{/if}}</summary>
+        <div class="compare-history-body">
+          <p class="text-secondary">Each pre-organize run is logged next to slm.log. Undo moves a run's files back to where they were.</p>
+          {{if notice}}
+            <div class="alert alert-{{:notice.kind}} history-notice" role="status" tabindex="-1">
+              <span>{{>notice.text}}</span>
+              {{if notice.undoLog}}<span>Undo log: <code>{{>notice.undoLog}}</code></span>{{/if}}
+              {{if notice.libraryChanged}}
+                <span>Files in your library were moved, so the library list is out of date.</span>
+                <button type="button" class="btn btn-sm btn-primary rescan-action" data-hard="false">Rescan library</button>
+              {{/if}}
+              {{if notice.skipped && notice.skipped.length}}
+                <details class="history-skipped">
+                  <summary>Skipped files ({{:notice.skipped.length}})</summary>
+                  <ul class="mb-0">{{for notice.skipped}}<li><code>{{>from}}</code>: {{>reason}}</li>{{/for}}</ul>
+                </details>
+              {{/if}}
+            </div>
+          {{/if}}
+          {{if loading}}
+            <p class="text-secondary" role="status">Loading history…</p>
+          {{else error}}
+            <div class="alert alert-danger" role="alert">{{>error}}</div>
+          {{else !rows.length}}
+            <p class="text-secondary mb-0">No pre-organize runs yet.</p>
+          {{else}}
+            <div class="table-responsive history-table">
+              <table class="table table-sm align-middle mb-0">
+                <thead><tr><th scope="col">Date</th><th scope="col">Kind</th><th scope="col">Folder</th><th scope="col">Moves</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+                <tbody>
+                  {{for rows}}
+                    <tr class="history-row{{if selected}} table-active{{/if}}" data-log-name="{{>name}}">
+                      <td>{{>date}}</td>
+                      <td>{{>kind}}</td>
+                      <td><code>{{>folder}}</code></td>
+                      <td>{{>moves}}</td>
+                      <td>{{>status}}</td>
+                      <td>{{if undoable}}<button type="button" class="btn btn-sm btn-outline-primary history-undo" data-log-name="{{>name}}" aria-label="Undo the pre-organize run of {{>date}}">Undo…</button>{{/if}}</td>
+                    </tr>
+                  {{/for}}
+                </tbody>
+              </table>
+            </div>
+          {{/if}}
+          {{if preview}}
+            <section class="undo-panel" aria-labelledby="undo-heading">
+              <h5 id="undo-heading" tabindex="-1">Undo pre-organize of {{>previewDate}}</h5>
+              <p>Files in <code>{{>preview.folder}}</code> will be moved back to where they were before this run. Nothing is overwritten: a file that changed since is skipped and listed. No files are deleted.</p>
+              {{if preview.library_overlap}}
+                <div class="alert alert-warning" role="alert">This folder is part of your library. After the undo, rescan the library.</div>
+              {{/if}}
+              {{if preview.state !== "finished"}}
+                <div class="alert alert-info" role="status">This run did not finish; only the moves it completed are undone.</div>
+              {{/if}}
+              {{for preview.warnings}}<div class="alert alert-warning undo-warning" role="status">{{>#data}}</div>{{/for}}
+              <p class="undo-counts" role="status">{{>countsText}}</p>
+              {{for groups}}
+                <details class="undo-group" {{if open}}open{{/if}}>
+                  <summary>{{>label}} ({{:items.length}})</summary>
+                  <div class="undo-moves">
+                    <table class="table table-sm align-middle mb-0">
+                      <thead><tr><th scope="col">Line</th><th scope="col">Now</th><th scope="col">Back to</th>{{if showReason}}<th scope="col">Reason</th>{{/if}}</tr></thead>
+                      <tbody>
+                        {{for items ~showReason=showReason}}<tr><td>{{:line}}</td><td><code>{{>from}}</code></td><td><code>{{>to}}</code></td>{{if ~showReason}}<td>{{>reason}}</td>{{/if}}</tr>{{/for}}
+                      </tbody>
+                    </table>
+                  </div>
+                </details>
+              {{/for}}
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="undo-delete-empty" {{if deleteEmptyFolders}}checked{{/if}} {{if !canRun}}disabled{{/if}}>
+                <label class="form-check-label" for="undo-delete-empty">Delete empty folders created by this run (only folders it moved files into)</label>
+              </div>
+              <div class="preorganize-buttons">
+                <button type="button" class="btn btn-outline-secondary undo-cancel">Cancel</button>
+                <button type="button" class="btn btn-primary undo-run" {{if !canRun}}disabled{{/if}}>{{>runLabel}}</button>
+              </div>
+            </section>
+          {{/if}}
+        </div>
+      </details>
     </script>
 
     <script id="organizationPreviewTemplate" type="text/x-jsrender">

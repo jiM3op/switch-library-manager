@@ -835,5 +835,111 @@
       "overlaps": [],
       "num_files": 5
     }
+  },
+  "moveLogs": [
+    {
+      "name": "undo-20261203-111500.log",
+      "kind": "undo",
+      "started": "2026-12-03T11:15:00+01:00",
+      "folder": "/synthetic/old downloads",
+      "moves": 2,
+      "planned": 2,
+      "state": "finished",
+      "undone": false,
+      "undoable": false,
+      "warnings": [],
+      "error": ""
+    },
+    {
+      "name": "pre-organize-20261203-101500.log",
+      "kind": "pre-organize",
+      "started": "2026-12-03T10:15:00+01:00",
+      "folder": "/synthetic/downloads",
+      "moves": 3,
+      "planned": 3,
+      "state": "finished",
+      "undone": false,
+      "undoable": true,
+      "warnings": [],
+      "error": ""
+    },
+    {
+      "name": "pre-organize-20261202-090000.log",
+      "kind": "pre-organize",
+      "started": "2026-12-02T09:00:00+01:00",
+      "folder": "/synthetic/old downloads",
+      "moves": 2,
+      "planned": 4,
+      "state": "stopped",
+      "undone": true,
+      "undoable": false,
+      "warnings": [],
+      "error": ""
+    },
+    {
+      "name": "pre-organize-20261201-080000.log",
+      "kind": "",
+      "started": "",
+      "folder": "",
+      "moves": 0,
+      "planned": 0,
+      "state": "",
+      "undone": false,
+      "undoable": false,
+      "warnings": [],
+      "error": "move log \"pre-organize-20261201-080000.log\", line 1: not a Switch Library Manager move log"
+    }
+  ],
+  "undoPreview": {
+    "log_name": "pre-organize-20261203-101500.log",
+    "folder": "/synthetic/downloads",
+    "state": "finished",
+    "counts": {
+      "ready": 2,
+      "missing": 1,
+      "occupied": 0,
+      "changed": 0,
+      "in_place": 0
+    },
+    "groups": [
+      {
+        "class": "ready",
+        "items": [
+          {
+            "line": 9,
+            "from": "_Updates only/Amber Adventure [0100000000010000]/Updates/Amber Adventure [0100000000010800][v65536].nsp",
+            "to": "amber-update.nsp",
+            "reason": ""
+          },
+          {
+            "line": 8,
+            "from": "Elm Escape [0100000000050000]/Elm Escape [0100000000050000][v0].nsz",
+            "to": "Elm Escape.nsz",
+            "reason": ""
+          }
+        ]
+      },
+      {
+        "class": "missing",
+        "items": [
+          {
+            "line": 7,
+            "from": "Distant Demo [0100000000040000]/Distant Demo [0100000000040000][v0].nsp",
+            "to": "Distant Demo [0100000000040000][v0].nsp",
+            "reason": "the file is no longer at /synthetic/downloads/Distant Demo [0100000000040000]/Distant Demo [0100000000040000][v0].nsp"
+          }
+        ]
+      }
+    ],
+    "warnings": [],
+    "library_overlap": false,
+    "fingerprint": "synthetic-undo-fingerprint"
+  },
+  "undoResult": {
+    "moved": 2,
+    "skipped": [],
+    "undo_log_name": "undo-20261203-121500.log",
+    "removed_folders": 3,
+    "library_changed": false
   }
 }

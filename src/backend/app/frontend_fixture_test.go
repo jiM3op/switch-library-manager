@@ -32,6 +32,9 @@ type frontendFixture struct {
 	PreOrganizePreview  PreOrganizePreview        `json:"preOrganizePreview"`
 	BlockedPreOrganize  PreOrganizePreview        `json:"blockedPreOrganize"`
 	PreOrganizeResult   PreOrganizeResult         `json:"preOrganizeResult"`
+	MoveLogs            []MoveLogInfo             `json:"moveLogs"`
+	UndoPreview         UndoPreview               `json:"undoPreview"`
+	UndoResult          UndoResult                `json:"undoResult"`
 }
 
 func TestFrontendFixtureContracts(t *testing.T) {
@@ -103,6 +106,30 @@ func TestFrontendFixtureContracts(t *testing.T) {
 		Fingerprint: "synthetic-blocked-fingerprint",
 	}
 	fixture.PreOrganizeResult = PreOrganizeResult{Moved: 3, LogPath: "/synthetic/data/pre-organize-20261203-101500.log", Comparison: fixture.Comparison}
+	fixture.MoveLogs = []MoveLogInfo{
+		{Name: "undo-20261203-111500.log", Kind: "undo", Started: "2026-12-03T11:15:00+01:00", Folder: "/synthetic/old downloads", Moves: 2, Planned: 2, State: "finished", Warnings: []string{}},
+		{Name: "pre-organize-20261203-101500.log", Kind: "pre-organize", Started: "2026-12-03T10:15:00+01:00", Folder: "/synthetic/downloads", Moves: 3, Planned: 3, State: "finished", Undoable: true, Warnings: []string{}},
+		{Name: "pre-organize-20261202-090000.log", Kind: "pre-organize", Started: "2026-12-02T09:00:00+01:00", Folder: "/synthetic/old downloads", Moves: 2, Planned: 4, State: "stopped", Undone: true, Warnings: []string{}},
+		{Name: "pre-organize-20261201-080000.log", Error: "move log \"pre-organize-20261201-080000.log\", line 1: not a Switch Library Manager move log", Warnings: []string{}},
+	}
+	fixture.UndoPreview = UndoPreview{
+		LogName: "pre-organize-20261203-101500.log",
+		Folder:  "/synthetic/downloads",
+		State:   "finished",
+		Counts:  UndoCounts{Ready: 2, Missing: 1},
+		Groups: []UndoGroup{
+			{Class: "ready", Items: []UndoPreviewItem{
+				{Line: 9, From: "_Updates only/Amber Adventure [0100000000010000]/Updates/Amber Adventure [0100000000010800][v65536].nsp", To: "amber-update.nsp"},
+				{Line: 8, From: "Elm Escape [0100000000050000]/Elm Escape [0100000000050000][v0].nsz", To: "Elm Escape.nsz"},
+			}},
+			{Class: "missing", Items: []UndoPreviewItem{
+				{Line: 7, From: "Distant Demo [0100000000040000]/Distant Demo [0100000000040000][v0].nsp", To: "Distant Demo [0100000000040000][v0].nsp", Reason: "the file is no longer at /synthetic/downloads/Distant Demo [0100000000040000]/Distant Demo [0100000000040000][v0].nsp"},
+			}},
+		},
+		Warnings:    []string{},
+		Fingerprint: "synthetic-undo-fingerprint",
+	}
+	fixture.UndoResult = UndoResult{Moved: 2, Skipped: []UndoPreviewItem{}, UndoLogName: "undo-20261203-121500.log", RemovedFolders: 3}
 	fixture.SettingsSaved = SettingsSaveResult{Settings: fixture.Settings, RestartReasons: []string{}}
 	fixture.GameNameSaved = GameNameOverrideResult{TitleNameOverrides: map[string]string{}, Library: library, Details: fixture.Details}
 	restartSettings := fixture.Settings

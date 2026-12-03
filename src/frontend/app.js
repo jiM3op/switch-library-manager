@@ -7,14 +7,17 @@ import {
     GetMissingDLC,
     GetMissingGames,
     GetMissingUpdates,
+    ListMoveLogs,
     GetGameDetails,
     IsKeysFileAvailable,
     LoadSettings,
     OrganizeLibrary,
     PreOrganize,
     PreviewPreOrganize,
+    PreviewUndo,
     Restart,
     RescanLibrary,
+    RunUndo,
     SaveSettings,
     SaveTableLayout,
     SetContentIgnored,
@@ -54,6 +57,16 @@ import {
     preOrganizeUnavailableReason,
     preOrganizeUntouchedText,
 } from './compare_folder.js'
+import {
+    moveLogKindLabel,
+    moveLogMovesText,
+    moveLogStarted,
+    moveLogStatusText,
+    undoClassLabel,
+    undoCountsText,
+    undoResultText,
+    undoRunLabel,
+} from './undo_history.js'
 import { DATE_FORMAT_PRESETS, dateFormatError, formatDate, dateColumnOptions } from './date_format.js'
 import {
     ROW_NUMBER_FIELD,
@@ -101,6 +114,9 @@ $(function () {
         // preOrganize is the plan being reviewed; notice is the last pre-organize outcome.
         compare: {folder: undefined, result: undefined, error: undefined, filter: "all", generation: undefined,
             preOrganize: undefined, deleteEmptyFolders: false, notice: undefined},
+        // Pre-organize history on the Compare tab: the logs, the undo being
+        // reviewed and the last undo outcome.
+        history: {logs: undefined, loading: false, error: undefined, open: false, preview: undefined, deleteEmptyFolders: false, notice: undefined},
         platform: undefined,
         keys:false
     };
@@ -1536,6 +1552,153 @@ $(function () {
             }, "games"), "compare_folder");
         }
 
+        function historyDate(log) {
+            const started = moveLogStarted(log);
+            if (!started) return log?.name || "";
+            let date = started.date;
+            try {
+                date = formatDate(started.date, state.settings.gui?.date_format) || started.date;
+            } catch {
+                // An invalid date format setting falls back to ISO dates.
+            }
+            return date + " " + started.time;
+        }
+
+        function renderHistory() {
+            const target = document.getElementById("compare-history");
+            if (!target) return;
+            const history = state.history;
+            if (history.logs === undefined && !history.loading && !history.error) {
+                requestHistory();
+                return;
+            }
+            const logs = history.logs || [];
+            const preview = history.preview;
+            const previewLog = preview ? logs.find(log => log.name === preview.log_name) : undefined;
+            $(target).html($("#historyTemplate").render({
+                open: history.open || Boolean(preview) || Boolean(history.notice),
+                count: logs.length,
+                loading: history.loading,
+                error: history.error,
+                notice: history.notice,
+                rows: logs.map(log => ({
+                    name: log.name,
+                    date: historyDate(log),
+                    kind: moveLogKindLabel(log),
+                    folder: log.folder || "",
+                    moves: moveLogMovesText(log),
+                    status: moveLogStatusText(log),
+                    undoable: Boolean(log.undoable),
+                    selected: preview?.log_name === log.name
+                })),
+                preview,
+                previewDate: previewLog ? historyDate(previewLog) : preview?.log_name,
+                countsText: preview ? undoCountsText(preview.counts) : "",
+                groups: (preview?.groups || []).map(group => ({
+                    label: undoClassLabel(group.class),
+                    items: group.items || [],
+                    showReason: group.class !== "ready",
+                    // Skipped moves are shown; the often long list of ready ones is folded.
+                    open: group.class !== "ready"
+                })),
+                canRun: Number(preview?.counts?.ready) > 0,
+                runLabel: preview ? undoRunLabel(preview) : "",
+                deleteEmptyFolders: history.deleteEmptyFolders
+            }));
+        }
+
+        function refreshHistory(focusSelector) {
+            if (restartRequired || activeTabTarget !== "#compare") return;
+            renderHistory();
+            if (focusSelector) document.querySelector(focusSelector)?.focus();
+        }
+
+        function requestHistory(focusSelector) {
+            state.history = {...state.history, loading: true, error: undefined};
+            renderHistory();
+            return ListMoveLogs().then(logs => {
+                state.history = {...state.history, logs: logs || []};
+            }).catch(error => {
+                state.history = {...state.history, logs: undefined, error: "The history could not be loaded: " + settingsErrorMessage(error)};
+            }).finally(() => {
+                state.history = {...state.history, loading: false};
+                refreshHistory(focusSelector);
+            });
+        }
+
+        function requestUndoPreview(logName) {
+            if (commandsBlocked() || openDialog() || !logName) return;
+            comparePending = true;
+            state.history = {...state.history, preview: undefined, deleteEmptyFolders: false, notice: undefined, open: true};
+            showProgress("Checking the files of this run...");
+            let focus = ".history-notice";
+            return PreviewUndo(logName).then(preview => {
+                state.history = {...state.history, preview};
+                focus = "#undo-heading";
+            }).catch(error => {
+                state.history = {...state.history, notice: {kind: "danger", text: settingsErrorMessage(error)}};
+            }).finally(() => {
+                comparePending = false;
+                hideProgress();
+                refreshHistory(focus);
+            });
+        }
+
+        function requestUndo() {
+            const preview = state.history.preview;
+            if (commandsBlocked() || openDialog() || !preview || !(Number(preview.counts?.ready) > 0)) return;
+            comparePending = true;
+            showProgress("Moving files back...");
+            return RunUndo(preview.log_name, preview.fingerprint, Boolean(state.history.deleteEmptyFolders)).then(result => {
+                state.history = {...state.history, notice: {
+                    kind: (result.skipped || []).length ? "warning" : "success",
+                    text: undoResultText(result),
+                    undoLog: result.undo_log_name || undefined,
+                    libraryChanged: Boolean(result.library_changed),
+                    skipped: result.skipped || []
+                }};
+            }).catch(error => {
+                state.history = {...state.history, notice: {
+                    kind: "danger",
+                    text: "Undo did not finish: " + settingsErrorMessage(error) + " Preview it again to undo the rest."
+                }};
+            }).finally(() => {
+                // Files moved, so the comparison and the history are out of date.
+                state.compare = {...state.compare, result: undefined, preOrganize: undefined, deleteEmptyFolders: false, notice: undefined};
+                state.history = {...state.history, preview: undefined, deleteEmptyFolders: false, open: true};
+                comparePending = false;
+                hideProgress();
+                if (restartRequired || activeTabTarget !== "#compare") {
+                    state.history.logs = undefined;
+                    return;
+                }
+                loadTab("#compare");
+                // Read the history again; focus the outcome when it is shown.
+                requestHistory(".history-notice");
+            });
+        }
+
+        $("body").on("click", ".history-undo", e => requestUndoPreview(e.currentTarget.dataset.logName));
+
+        $("body").on("click", ".undo-run", () => requestUndo());
+
+        $("body").on("click", ".undo-cancel", () => {
+            if (comparePending) return;
+            const logName = state.history.preview?.log_name;
+            state.history = {...state.history, preview: undefined, deleteEmptyFolders: false};
+            refreshHistory();
+            if (logName) document.querySelector(".history-undo[data-log-name='" + CSS.escape(logName) + "']")?.focus();
+        });
+
+        $("body").on("change", "#undo-delete-empty", e => {
+            state.history.deleteEmptyFolders = e.currentTarget.checked;
+        });
+
+        // The toggle event does not bubble, so it is caught on the way down.
+        document.addEventListener("toggle", e => {
+            if (e.target instanceof HTMLElement && e.target.matches(".compare-history")) state.history.open = e.target.open;
+        }, true);
+
         function preOrganizeView(preview, deleteEmptyFolders) {
             if (!preview) return {preOrganize: undefined};
             const conflicts = preview.conflicts || [];
@@ -1834,6 +1997,7 @@ $(function () {
                 }
             } else if (target === "#compare") {
                 renderCompareTab(target);
+                renderHistory();
             } else if (target === "#library") {
                 if (state.settings.paths.library_folder && !state.library && !state.libraryRefreshError){
                     return

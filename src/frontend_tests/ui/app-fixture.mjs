@@ -67,6 +67,9 @@ function installBridge({data, responses, platform}) {
         CompareFolder: folder => ({...data.comparison, folder}),
         PreviewPreOrganize: folder => ({...data.preOrganizePreview, folder}),
         PreOrganize: () => data.preOrganizeResult,
+        ListMoveLogs: () => data.moveLogs,
+        PreviewUndo: logName => ({...data.undoPreview, log_name: logName}),
+        RunUndo: () => data.undoResult,
         Restart: () => null
     };
     function strict(object, label) {
