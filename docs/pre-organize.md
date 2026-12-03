@@ -65,13 +65,13 @@ The log is tab-separated text:
 # folder	/Users/me/Downloads
 # plan	<fingerprint>
 # planned moves	2
-# columns	time	category	source	destination
-2026-12-03T10:15:01+01:00	new_game	/Users/me/Downloads/new.nsp	/Users/me/Downloads/New Game [0100000000010000]/New Game [0100000000010000][v0].nsp
-2026-12-03T10:15:01+01:00	updates_only	/Users/me/Downloads/upd.nsp	/Users/me/Downloads/_Updates only/Owned Game [0100000000020000]/Updates/Owned Game [0100000000020800][v131072].nsp
+# columns	time	category	source	destination	size
+2026-12-03T10:15:01+01:00	new_game	/Users/me/Downloads/new.nsp	/Users/me/Downloads/New Game [0100000000010000]/New Game [0100000000010000][v0].nsp	272629760
+2026-12-03T10:15:01+01:00	updates_only	/Users/me/Downloads/upd.nsp	/Users/me/Downloads/_Updates only/Owned Game [0100000000020000]/Updates/Owned Game [0100000000020800][v131072].nsp	52428800
 # finished	2026-12-03T10:15:01+01:00	moved 2 of 2
 ```
 
-The category is `new_game`, `updates_only` or `no_base`. A line is written as soon as each file has moved, so if a run stops, the log lists exactly the files that did move and ends with `# stopped`, the count and the error. A path that contains a tab or line break is written in double quotes with escapes.
+The category is `new_game`, `updates_only` or `no_base`; the size is the file's size in bytes when the plan was made. Logs written before the size column was added have four columns. A line is written as soon as each file has moved, so if a run stops, the log lists exactly the files that did move and ends with `# stopped`, the count and the error. A path that contains a tab or line break is written in double quotes with escapes.
 
 There is no undo yet. To put files back by hand, move each destination back to its source, starting from the last line.
 

@@ -30,6 +30,15 @@ type PreOrganizeResult struct {
 // pre-organize-YYYYMMDD-HHMMSS.log. The log is the record of what was moved
 // and the basis for a later undo.
 //
+// The log is tab-separated text. Header lines start with "#" and end with a
+// "# columns" line; then comes one line per completed move: time (RFC 3339),
+// category, source, destination and size (the file's size in bytes when the
+// plan was made). A path holding a tab or line break is Go-quoted. A final
+// "# finished" or "# stopped" line closes the log; a log without one was cut
+// short, but every move line in it is a completed move. Logs written before
+// the size column existed have only four columns, as their "# columns" line
+// says.
+//
 // A plan with conflicts, or with any path outside plan.Root, is refused
 // before the log is created. A plan without moves changes nothing and writes
 // no log. Files are never deleted; when deleteEmptyFolders is set, folders
@@ -66,7 +75,7 @@ func ExecutePreOrganizePlan(plan PreOrganizePlan, scanned *db.LocalSwitchFilesDB
 		return result, err
 	}
 	result.LogPath = logFile.Name()
-	header := fmt.Sprintf("# Switch Library Manager pre-organize\n# started\t%s\n# folder\t%s\n# plan\t%s\n# planned moves\t%d\n# columns\ttime\tcategory\tsource\tdestination\n",
+	header := fmt.Sprintf("# Switch Library Manager pre-organize\n# started\t%s\n# folder\t%s\n# plan\t%s\n# planned moves\t%d\n# columns\ttime\tcategory\tsource\tdestination\tsize\n",
 		started.Format(time.RFC3339), logPath(plan.Root), plan.Fingerprint, len(plan.Moves))
 	if _, err := logFile.WriteString(header); err != nil {
 		_ = logFile.Close()
@@ -75,7 +84,7 @@ func ExecutePreOrganizePlan(plan PreOrganizePlan, scanned *db.LocalSwitchFilesDB
 
 	onMoved := func(move OrganizationMove) error {
 		result.Moved++
-		line := strings.Join([]string{preOrganizeNow().Format(time.RFC3339), string(categories[move.Source]), logPath(move.Source), logPath(move.Destination)}, "\t") + "\n"
+		line := strings.Join([]string{preOrganizeNow().Format(time.RFC3339), string(categories[move.Source]), logPath(move.Source), logPath(move.Destination), strconv.FormatInt(move.SourceSize, 10)}, "\t") + "\n"
 		if _, err := logFile.WriteString(line); err != nil {
 			return fmt.Errorf("record move of %q in pre-organize log %q: %w", move.Source, result.LogPath, err)
 		}

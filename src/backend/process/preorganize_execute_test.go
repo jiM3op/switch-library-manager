@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -88,7 +89,7 @@ func TestExecutePreOrganizePlanMovesFilesWritesLogAndCleansOnlyInsideTheFolder(t
 		"# folder\t" + f.root,
 		"# plan\t" + plan.Fingerprint,
 		"# planned moves\t2",
-		"# columns\ttime\tcategory\tsource\tdestination",
+		"# columns\ttime\tcategory\tsource\tdestination\tsize",
 		"# finished\t2026-12-03T10:15:00Z\tmoved 2 of 2",
 	}
 	if strings.Join(comments, "\n") != strings.Join(wantComments, "\n") {
@@ -98,7 +99,7 @@ func TestExecutePreOrganizePlanMovesFilesWritesLogAndCleansOnlyInsideTheFolder(t
 		t.Fatalf("log moves: %q", moves)
 	}
 	for i, move := range plan.Moves {
-		want := strings.Join([]string{"2026-12-03T10:15:00Z", string(move.Category), move.Source, move.Destination}, "\t")
+		want := strings.Join([]string{"2026-12-03T10:15:00Z", string(move.Category), move.Source, move.Destination, "9"}, "\t")
 		if moves[i] != want {
 			t.Fatalf("log line %d = %q, want %q", i, moves[i], want)
 		}
@@ -160,7 +161,7 @@ func TestExecutePreOrganizePlanLogsOnlyCompletedMovesWhenItStops(t *testing.T) {
 		t.Fatalf("result = %#v", result)
 	}
 	comments, moves := readLogLines(t, result.LogPath)
-	if len(moves) != 1 || !strings.HasSuffix(moves[0], "\t"+plan.Moves[0].Source+"\t"+plan.Moves[0].Destination) {
+	if len(moves) != 1 || !strings.HasSuffix(moves[0], "\t"+plan.Moves[0].Source+"\t"+plan.Moves[0].Destination+"\t9") {
 		t.Fatalf("log moves: %q", moves)
 	}
 	footer := comments[len(comments)-1]
@@ -253,5 +254,57 @@ func TestPreOrganizeLogPathQuotesOnlyPathsThatWouldBreakALine(t *testing.T) {
 	}
 	if got := oneLine("a\nb\tc\rd"); got != "a b c d" {
 		t.Fatalf("oneLine = %q", got)
+	}
+}
+
+func TestPreOrganizeLogQuotesPathsWithTabsAndKeepsFiveColumns(t *testing.T) {
+	fixedPreOrganizeClock(t)
+	f := newPreOrganizeFixture(t)
+	f.base("0100000000010", "New Game", "odd\tname.nsp")
+	plan := f.mustBuild(preOrganizeOptions())
+	result, err := ExecutePreOrganizePlan(plan, f.scanned, false, t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, moves := readLogLines(t, result.LogPath)
+	if len(moves) != 1 {
+		t.Fatalf("log moves: %q", moves)
+	}
+	fields := strings.Split(moves[0], "\t")
+	if len(fields) != 5 {
+		t.Fatalf("fields = %q", fields)
+	}
+	source, err := strconv.Unquote(fields[2])
+	if err != nil || source != plan.Moves[0].Source {
+		t.Fatalf("quoted source %q unquotes to %q, %v", fields[2], source, err)
+	}
+	if fields[3] != plan.Moves[0].Destination || fields[4] != "9" {
+		t.Fatalf("destination and size = %q, %q", fields[3], fields[4])
+	}
+}
+
+func TestPreOrganizeLogIsReadBackAsV2WithSizes(t *testing.T) {
+	fixedPreOrganizeClock(t)
+	f := newPreOrganizeFixture(t)
+	f.base("0100000000010", "New Game", "odd\tname.nsp")
+	f.update("0100000000020", "Owned Game", "owned-update.nsp", 65536)
+	f.own("0100000000020")
+	plan := f.mustBuild(preOrganizeOptions())
+	result, err := ExecutePreOrganizePlan(plan, f.scanned, false, t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	log, err := ParseMoveLog(result.LogPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if log.Version != 2 || log.Folder != f.root || log.Fingerprint != plan.Fingerprint || log.State != MoveLogFinished || len(log.Warnings) != 0 || len(log.Moves) != len(plan.Moves) {
+		t.Fatalf("log = %#v", log)
+	}
+	for i, move := range plan.Moves {
+		got := log.Moves[i]
+		if got.Source != move.Source || got.Destination != move.Destination || got.Category != string(move.Category) || !got.HasSize || got.Size != move.SourceSize {
+			t.Fatalf("move %d = %#v, want %#v", i, got, move)
+		}
 	}
 }
