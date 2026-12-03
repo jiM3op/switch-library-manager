@@ -596,3 +596,54 @@ func clearSyntheticSwitchKeys(t *testing.T, base string) {
 		t.Fatal(err)
 	}
 }
+
+func TestScanIgnoresHiddenFilesAndFolders(t *testing.T) {
+	base := t.TempDir()
+	// A scan folder whose own name starts with a dot is still scanned.
+	downloads := filepath.Join(base, ".downloads")
+	resetDBSettings(t, base, func(s *settings.AppSettings) {})
+	writeSyntheticFiles(t, downloads,
+		"Real [0100000000020000][v0].nsp",
+		"._Real [0100000000020000][v0].nsp",
+		"._Fake [0100000000040000][v0].nsp",
+		".hidden [0100000000050000][v0].nsp",
+		".DS_Store",
+	)
+	writeSyntheticFiles(t, filepath.Join(downloads, "nested"), "Nested [0100000000030000][v0].nsp", "._Nested Fake [0100000000070000][v65536].nsp")
+	writeSyntheticFiles(t, filepath.Join(downloads, ".folder"), "Inside [0100000000060000][v0].nsp")
+	writeSyntheticFiles(t, filepath.Join(downloads, "nested", ".Hidden Game - [0100000000080000]"), "Hidden Game [0100000000080000][v0].nsp")
+
+	manager, err := NewLocalSwitchDBManager(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer manager.Close()
+	for _, recursive := range []bool{true, false} {
+		scanned, err := manager.ScanFoldersTransient([]string{downloads}, nil, recursive)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Only the real top-level game, and the real nested one when recursive.
+		wantFiles := 1
+		if recursive {
+			wantFiles = 2
+		}
+		if len(scanned.TitlesMap) != wantFiles || scanned.TitlesMap["0100000000020"] == nil || (recursive && scanned.TitlesMap["0100000000030"] == nil) {
+			t.Fatalf("recursive=%v titles = %v", recursive, keys(scanned.TitlesMap))
+		}
+		if scanned.NumFiles != wantFiles || len(scanned.Skipped) != 0 {
+			t.Fatalf("recursive=%v files=%d skipped=%v", recursive, scanned.NumFiles, scanned.Skipped)
+		}
+		if file := scanned.TitlesMap["0100000000020"].File.ExtendedInfo.FileName; file != "Real [0100000000020000][v0].nsp" {
+			t.Fatalf("base file = %q", file)
+		}
+	}
+}
+
+func keys[V any](values map[string]V) []string {
+	out := make([]string, 0, len(values))
+	for key := range values {
+		out = append(out, key)
+	}
+	return out
+}

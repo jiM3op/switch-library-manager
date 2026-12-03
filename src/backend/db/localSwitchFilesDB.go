@@ -247,13 +247,12 @@ func scanFolderWithWalker(
 			return fmt.Errorf("file information is unavailable for %q", path)
 		}
 		if info.IsDir() {
-			if !recursive {
+			if !recursive || isHiddenScanName(info.Name()) {
 				return filepath.SkipDir
 			}
 			return nil
 		}
-
-		if runtime.GOOS == "darwin" && strings.EqualFold(info.Name(), ".ds_store") {
+		if isHiddenScanName(info.Name()) {
 			return nil
 		}
 
@@ -268,6 +267,16 @@ func scanFolderWithWalker(
 
 		return nil
 	})
+}
+
+// isHiddenScanName reports whether a file or folder below a scan folder is
+// hidden and must not be scanned: its name starts with a dot. This covers
+// macOS metadata such as .DS_Store and the AppleDouble "._name" files macOS
+// writes on exFAT, FAT and network drives, which hold no Switch content but
+// often carry a real game's name and title ID. It applies on every platform,
+// because such drives move between computers.
+func isHiddenScanName(name string) bool {
+	return strings.HasPrefix(name, ".")
 }
 
 // canonicalScanRoot resolves a scan folder so overlapping, symlinked, or
