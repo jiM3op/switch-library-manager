@@ -1,0 +1,12 @@
+# Switch Library Manager pre-organize
+# started	2026-12-03T10:15:00Z
+# folder	/synthetic/downloads
+# plan	d3658dd2ed347e6cbd82d58d149ccb59abf3d147102b2e802a405b00580de5f4
+# planned moves	5
+# columns	time	category	source	destination
+2026-12-03T10:15:00Z	new_game	/synthetic/downloads/Razion EX [0100000000010000]/Razion EX [0100000000010000].nsp	/synthetic/downloads/Razion EX - [0100000000010000]/Razion EX [0100000000010000][v0].nsp
+2026-12-03T10:15:00Z	new_game	/synthetic/downloads/Razion EX [0100000000010000]/Updates/Razion_EX_eShop_NSW-FLY/._Razion EX [0100000000010800] [v65536].nsp	/synthetic/downloads/Razion EX - [0100000000010000]/Updates/Razion EX [0100000000010800][v65536].nsp
+2026-12-03T10:15:00Z	new_game	/synthetic/downloads/Razion EX [0100000000010000]/DLC: Extra - Pack [0100000000011001].nsp	/synthetic/downloads/Razion EX - [0100000000010000]/Updates/Razion EX [0100000000011001][v0].nsp
+2026-12-03T10:15:00Z	new_game	"/synthetic/downloads/odd\tname [0100000000030000].nsp"	/synthetic/downloads/Tab Game - [0100000000030000]/Tab Game [0100000000030000][v0].nsp
+2026-12-03T10:15:00Z	updates_only	/synthetic/downloads/Owned Game [0100000000020000]/Owned Game [0100000000020800][v131072].nsp	/synthetic/downloads/_Updates only/Owned Game - [0100000000020000]/Updates/Owned Game [0100000000020800][v131072].nsp
+# finished	2026-12-03T10:15:00Z	moved 5 of 5

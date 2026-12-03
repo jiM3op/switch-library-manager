@@ -1,0 +1,2 @@
+# Test fixtures must stay byte-identical on every checkout (no CRLF conversion).
+src/backend/process/testdata/** -text
