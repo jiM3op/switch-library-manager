@@ -20,7 +20,7 @@ A read-only inspection afterwards showed **nothing was deleted**, but the librar
 4. **Pre-organize ran on the library at all**: the log marks the games `new_game`, i.e. the comparison believed they
    were not in the library, and `process.FolderOverlaps` did not block it. The overlap code itself looks correct, so
    the likely cause is that the configured `paths.library_folder` (or the loaded library) is not this folder.
-   Must be confirmed (step 7).
+   Must be confirmed (step 8).
 
 Example from the log (tab-separated): `time  category  source  destination`
 ```
@@ -30,8 +30,8 @@ new_game  .../Library/Razion EX [010032B013CE4000]/Updates/Razion_EX_eShop_NSW-F
           -> .../Library/Razion EX - [010032B013CE4000]/Updates/Razion EX [010032B013CE4800][v65536].nsp  (4 KB, fake)
 ```
 
-The owner's library must not be organized/pre-organized again until steps 1–10 are done. The real undo of the incident
-is step 11.
+The owner's library must not be organized/pre-organized again until steps 1–9 are done. The real undo of the incident
+is step 10.
 
 ## Compatibility guarantee for the incident log (must hold in every step)
 
@@ -53,9 +53,9 @@ the only record of the moves. Nothing in this plan may make it unusable:
    other machines are unaffected) and asserts: parses without error, number of moves equals the footer's
    `moved N of M`, every source/destination is an absolute path under the log's `# folder`.
 5. **Undo does not depend on scanning or naming.** Undo works purely from the paths in the log. The scanner change
-   (`._*` ignored, step 8) and the naming change (no leading dot, step 9) must not be used by the undo code path, so the
+   (`._*` ignored, step 7) and the naming change (no leading dot, step 8) must not be used by the undo code path, so the
    fake 4 KB files and the hidden `.Name - [ID]` folders are moved back by path regardless.
-6. **Read-only first contact.** The first time the new code touches the real log is the preview (dry run) in step 11,
+6. **Read-only first contact.** The first time the new code touches the real log is the preview (dry run) in step 10,
    which changes nothing. Run only after the owner reviewed the preview.
 
 ## Undo design (agreed)
@@ -136,7 +136,7 @@ the only record of the moves. Nothing in this plan may make it unusable:
 - Progress via `updateProgress`; result summary with the undo log name.
 - Fixtures + headless UI tests (ready/partial/undone states).
 
-### 8. Scanner: ignore AppleDouble and hidden files (`src/backend/db`)
+### 7. Scanner: ignore AppleDouble and hidden files (`src/backend/db`)
 - In `scanFolderWithWalker`, skip files whose name starts with `._` on **all** platforms (exFAT drives are shared with
   Windows/Linux too), and skip other dot-files (hidden files) as well. Today only `.DS_Store` on darwin is skipped.
 - Skip hidden directories (name starting with `.`) when walking recursively.
@@ -144,7 +144,7 @@ the only record of the moves. Nothing in this plan may make it unusable:
 - Tests: `._Game [ID][v0].nsp` and `.hidden.nsp` are ignored; real files next to them are found; a `.folder` is not
   descended into.
 
-### 9. Naming + safety guards (`src/backend/process`, `src/backend/app`)
+### 8. Naming + safety guards (`src/backend/process`, `src/backend/app`)
 - Generated folder names and file stems must never start with `.`: strip leading dots (and leading `_`) after
   sanitization in `applyTemplate`; reject the name if it becomes empty (existing rule). Tests.
 - Investigate why the overlap guard did not stop pre-organize on the library (compare the owner's
@@ -158,11 +158,11 @@ the only record of the moves. Nothing in this plan may make it unusable:
 - Owner check (not code): the folder name template that produced `Name - [ID]` (Settings -> Organization ->
   Folder name template) — confirm the intended template before the next pre-organize run.
 
-### 10. Docs
+### 9. Docs
 - `docs/` page for Pre-organize: add "Undo", the log format (v1/v2), the `.undone` sidecar, and the `._` behaviour.
 - README feature bullet.
 
-### 11. Verify, then undo the incident on the real library
+### 10. Verify, then undo the incident on the real library
 - `npm test`, `npm run test:coverage`, `npm run test:race`, `wails build`.
 - Synthetic end-to-end test: pre-organize a temp copy with `._` files and dot-folders, undo, compare trees.
 - Real undo (owner present): open History, select the incident's `pre-organize-*.log`, review the preview. Expected:
