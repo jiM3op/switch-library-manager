@@ -248,3 +248,43 @@ func FolderOverlaps(compareFolder string, libraryFolders []string) ([]FolderOver
 	}
 	return overlaps, nil
 }
+
+// OrganizedLibraryShare counts the base games in a scan and how many of them
+// sit in their own folder whose name holds the game's title ID in brackets,
+// as in "Name [0100...000]/file.nsp" — the layout of an organized library.
+func OrganizedLibraryShare(scanned *db.LocalSwitchFilesDB) (inGameFolders, baseGames int) {
+	if scanned == nil {
+		return 0, 0
+	}
+	for prefix, game := range scanned.TitlesMap {
+		if game == nil || !game.BaseExist {
+			continue
+		}
+		baseGames++
+		folder := filepath.Clean(game.File.ExtendedInfo.BaseFolder)
+		names := []string{filepath.Base(folder)}
+		if game.IsSplit {
+			// Split parts may sit in a container folder of their own
+			// ("Game.nsp/00") inside the game's folder.
+			names = append(names, filepath.Base(filepath.Dir(folder)))
+		}
+		marker := "[" + strings.ToLower(prefix) + "000]"
+		for _, name := range names {
+			if strings.Contains(strings.ToLower(name), marker) {
+				inGameFolders++
+				break
+			}
+		}
+	}
+	return inGameFolders, baseGames
+}
+
+// minOrganizedLibraryGames is the fewest base games for which a folder is
+// judged by its layout; smaller folders are never taken for a library.
+const minOrganizedLibraryGames = 10
+
+// LooksLikeOrganizedLibrary reports whether most base games are already in
+// per-game folders named with their title ID.
+func LooksLikeOrganizedLibrary(inGameFolders, baseGames int) bool {
+	return baseGames >= minOrganizedLibraryGames && inGameFolders*2 > baseGames
+}

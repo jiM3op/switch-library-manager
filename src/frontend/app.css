@@ -378,6 +378,15 @@ body {
     color: var(--bs-body-color);
 }
 
+#compare .preorganize-folders {
+    margin-bottom: 0.75rem;
+    color: var(--bs-secondary-color);
+}
+
+#compare .preorganize-library-warning code {
+    color: inherit;
+}
+
 #compare .preorganize-conflicts code {
     color: inherit;
 }

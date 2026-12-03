@@ -15,26 +15,27 @@ import (
 // These are real exported DTOs, serialized exactly as Wails sends them. The
 // checked-in output is also consumed by the headless browser bridge.
 type frontendFixture struct {
-	Settings            settings.AppSettings      `json:"settings"`
-	SettingsSaved       SettingsSaveResult        `json:"settingsSaved"`
-	SettingsRestart     SettingsSaveResult        `json:"settingsRestart"`
-	Library             LocalLibraryData          `json:"library"`
-	MissingGames        []SwitchTitle             `json:"missingGames"`
-	MissingUpdates      []process.IncompleteTitle `json:"missingUpdates"`
-	MissingDLC          []process.IncompleteTitle `json:"missingDLC"`
-	Details             GameDetails               `json:"details"`
-	GameNameSaved       GameNameOverrideResult    `json:"gameNameSaved"`
-	Preview             OrganizationPreview       `json:"preview"`
-	Organization        OrganizationResult        `json:"organization"`
-	BlockedOrganization OrganizationResult        `json:"blockedOrganization"`
-	Progress            ProgressUpdate            `json:"progress"`
-	Comparison          FolderComparisonData      `json:"comparison"`
-	PreOrganizePreview  PreOrganizePreview        `json:"preOrganizePreview"`
-	BlockedPreOrganize  PreOrganizePreview        `json:"blockedPreOrganize"`
-	PreOrganizeResult   PreOrganizeResult         `json:"preOrganizeResult"`
-	MoveLogs            []MoveLogInfo             `json:"moveLogs"`
-	UndoPreview         UndoPreview               `json:"undoPreview"`
-	UndoResult          UndoResult                `json:"undoResult"`
+	Settings               settings.AppSettings      `json:"settings"`
+	SettingsSaved          SettingsSaveResult        `json:"settingsSaved"`
+	SettingsRestart        SettingsSaveResult        `json:"settingsRestart"`
+	Library                LocalLibraryData          `json:"library"`
+	MissingGames           []SwitchTitle             `json:"missingGames"`
+	MissingUpdates         []process.IncompleteTitle `json:"missingUpdates"`
+	MissingDLC             []process.IncompleteTitle `json:"missingDLC"`
+	Details                GameDetails               `json:"details"`
+	GameNameSaved          GameNameOverrideResult    `json:"gameNameSaved"`
+	Preview                OrganizationPreview       `json:"preview"`
+	Organization           OrganizationResult        `json:"organization"`
+	BlockedOrganization    OrganizationResult        `json:"blockedOrganization"`
+	Progress               ProgressUpdate            `json:"progress"`
+	Comparison             FolderComparisonData      `json:"comparison"`
+	PreOrganizePreview     PreOrganizePreview        `json:"preOrganizePreview"`
+	BlockedPreOrganize     PreOrganizePreview        `json:"blockedPreOrganize"`
+	LibraryLikePreOrganize PreOrganizePreview        `json:"libraryLikePreOrganize"`
+	PreOrganizeResult      PreOrganizeResult         `json:"preOrganizeResult"`
+	MoveLogs               []MoveLogInfo             `json:"moveLogs"`
+	UndoPreview            UndoPreview               `json:"undoPreview"`
+	UndoResult             UndoResult                `json:"undoResult"`
 }
 
 func TestFrontendFixtureContracts(t *testing.T) {
@@ -77,7 +78,8 @@ func TestFrontendFixtureContracts(t *testing.T) {
 		},
 	}
 	fixture.PreOrganizePreview = PreOrganizePreview{
-		Folder: "/synthetic/downloads",
+		Folder:        "/synthetic/downloads",
+		LibraryFolder: "/synthetic/library",
 		Groups: []PreOrganizeGroup{
 			{Category: "new_game", Folder: "", Moves: []PreOrganizeMoveEntry{
 				{From: "Distant Demo [0100000000040000][v0].nsp", To: "Distant Demo [0100000000040000]/Distant Demo [0100000000040000][v0].nsp"},
@@ -93,7 +95,8 @@ func TestFrontendFixtureContracts(t *testing.T) {
 		Fingerprint: "synthetic-fingerprint",
 	}
 	fixture.BlockedPreOrganize = PreOrganizePreview{
-		Folder: "/synthetic/downloads",
+		Folder:        "/synthetic/downloads",
+		LibraryFolder: "/synthetic/library",
 		Groups: []PreOrganizeGroup{{Category: "new_game", Folder: "", Moves: []PreOrganizeMoveEntry{
 			{From: "Distant Demo [0100000000040000][v0].nsp", To: "Distant Demo [0100000000040000]/Distant Demo [0100000000040000][v0].nsp"},
 		}}},
@@ -104,6 +107,21 @@ func TestFrontendFixtureContracts(t *testing.T) {
 		}},
 		Untouched:   PreOrganizeUntouched{},
 		Fingerprint: "synthetic-blocked-fingerprint",
+	}
+	fixture.LibraryLikePreOrganize = PreOrganizePreview{
+		Folder:        "/synthetic/downloads",
+		LibraryFolder: "/synthetic/library",
+		Groups: []PreOrganizeGroup{{Category: "new_game", Folder: "", Moves: []PreOrganizeMoveEntry{
+			{From: "Distant Demo - [0100000000040000]/Distant Demo [0100000000040000][v0].nsp", To: "Distant Demo [0100000000040000]/Distant Demo [0100000000040000][v0].nsp"},
+			{From: "Elm Escape - [0100000000050000]/Elm Escape [0100000000050000][v0].nsz", To: "Elm Escape [0100000000050000]/Elm Escape [0100000000050000][v0].nsz"},
+		}}},
+		MoveCount:        2,
+		Conflicts:        []PreOrganizeConflict{},
+		Untouched:        PreOrganizeUntouched{},
+		LooksLikeLibrary: true,
+		GamesInFolders:   11,
+		BaseGames:        12,
+		Fingerprint:      "synthetic-library-like-fingerprint",
 	}
 	fixture.PreOrganizeResult = PreOrganizeResult{Moved: 3, LogPath: "/synthetic/data/pre-organize-20261203-101500.log", Comparison: fixture.Comparison}
 	fixture.MoveLogs = []MoveLogInfo{

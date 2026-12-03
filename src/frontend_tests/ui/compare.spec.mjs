@@ -181,6 +181,8 @@ test('pre-organize previews the moves, then runs only on request and shows the l
     expect((await app.calls('PreviewPreOrganize'))[0].args).toEqual(['/synthetic/downloads']);
     const panel = page.locator('.preorganize-panel');
     await expect(page.locator('#preorganize-heading')).toBeFocused();
+    await expect(panel.locator('.preorganize-folders')).toHaveText('Your library: /synthetic/library · This folder: /synthetic/downloads');
+    await expect(panel.locator('.preorganize-library-warning')).toHaveCount(0);
     await expect(panel).toContainText('moved and renamed inside this folder');
     await expect(panel).toContainText('No files are deleted and nothing leaves the folder.');
     await expect(panel.locator('.preorganize-group-heading')).toHaveText([
@@ -201,7 +203,7 @@ test('pre-organize previews the moves, then runs only on request and shows the l
     await expect(page.locator('.progress-type')).toHaveText('Pre-organizing folder...');
     await app.resolve('run');
     await app.ready();
-    expect((await app.calls('PreOrganize'))[0].args).toEqual(['/synthetic/downloads', 'synthetic-fingerprint', true]);
+    expect((await app.calls('PreOrganize'))[0].args).toEqual(['/synthetic/downloads', 'synthetic-fingerprint', true, false]);
 
     await expect(panel).toHaveCount(0);
     const notice = page.locator('.compare-notice');
@@ -262,6 +264,51 @@ test('conflicts and empty plans block the run; overlaps disable pre-organize', a
     expect(await app.calls('PreviewPreOrganize')).toHaveLength(2);
 });
 
+test('a folder that looks like a library runs only after confirming it is not the library', async ({app, page}) => {
+    await app.open({data: withLastFolder()});
+    await app.tab('Compare');
+    await page.getByRole('button', {name: 'Compare', exact: true}).click();
+    await expect(compareRows(page)).toHaveCount(2);
+    await app.queue('PreviewPreOrganize', [{result: fixtures.libraryLikePreOrganize}, {result: fixtures.libraryLikePreOrganize}]);
+    await page.getByRole('button', {name: 'Pre-organize…'}).click();
+    const warning = page.locator('.preorganize-library-warning');
+    await expect(warning).toHaveAttribute('role', 'alert');
+    await expect(warning).toContainText('This folder looks like an organized library: 11 of 12 games are already in a folder named with the title ID.');
+    await expect(page.locator('.preorganize-folders')).toHaveText('Your library: /synthetic/library · This folder: /synthetic/downloads');
+    const confirm = page.getByLabel('I know this is not my library');
+    const run = page.getByRole('button', {name: 'Move 2 files'});
+    await expect(confirm).not.toBeChecked();
+    await expect(run).toBeDisabled();
+    await expect(page.getByLabel('Delete folders left empty afterwards (only inside this folder)')).toBeEnabled();
+
+    // Cancelling forgets the confirmation.
+    await confirm.check();
+    await expect(run).toBeEnabled();
+    await expect(page.getByLabel('I know this is not my library')).toBeFocused();
+    await page.getByRole('button', {name: 'Cancel'}).click();
+    await page.getByRole('button', {name: 'Pre-organize…'}).click();
+    await expect(page.getByLabel('I know this is not my library')).not.toBeChecked();
+    await expect(run).toBeDisabled();
+    expect(await app.calls('PreOrganize')).toHaveLength(0);
+
+    await page.getByLabel('I know this is not my library').check();
+    await page.getByLabel('Delete folders left empty afterwards (only inside this folder)').check();
+    await run.click();
+    await app.called('PreOrganize');
+    expect((await app.calls('PreOrganize'))[0].args).toEqual(['/synthetic/downloads', 'synthetic-library-like-fingerprint', true, true]);
+    await expect(page.locator('.compare-notice')).toHaveClass(/alert-success/);
+});
+
+test('without a library folder the panel says so', async ({app, page}) => {
+    await app.open({data: withLastFolder()});
+    await app.tab('Compare');
+    await page.getByRole('button', {name: 'Compare', exact: true}).click();
+    await expect(compareRows(page)).toHaveCount(2);
+    await app.queue('PreviewPreOrganize', [{result: {...structuredClone(fixtures.preOrganizePreview), library_folder: ''}}]);
+    await page.getByRole('button', {name: 'Pre-organize…'}).click();
+    await expect(page.locator('.preorganize-folders')).toHaveText('Your library: not set · This folder: /synthetic/downloads');
+});
+
 test('preview and run errors are shown in the tab', async ({app, page}) => {
     await app.open({data: withLastFolder()});
     await app.tab('Compare');
@@ -290,7 +337,7 @@ for (const theme of ['light', 'dark']) for (const width of [1280, 800]) {
         data.settings.gui.theme = theme;
         await page.setViewportSize({width, height: width === 800 ? 600 : 800});
         await compareThenPreview(app, page, data);
-        for (const selector of ['.preorganize-panel', '.preorganize-moves', '#preorganize-delete-empty', '.preorganize-cancel', '.preorganize-run']) {
+        for (const selector of ['.preorganize-panel', '.preorganize-folders', '.preorganize-moves', '#preorganize-delete-empty', '.preorganize-cancel', '.preorganize-run']) {
             const box = await page.locator(selector).first().boundingBox();
             expect(box, selector).not.toBeNull();
             expect(box.x, selector).toBeGreaterThanOrEqual(0);
@@ -299,5 +346,17 @@ for (const theme of ['light', 'dark']) for (const width of [1280, 800]) {
         const filename = testInfo.outputPath(`preorganize-${theme}-${width}.png`);
         await page.screenshot({path: filename, fullPage: true});
         await testInfo.attach('preorganize', {path: filename, contentType: 'image/png'});
+
+        await page.getByRole('button', {name: 'Cancel'}).click();
+        await app.queue('PreviewPreOrganize', [{result: fixtures.libraryLikePreOrganize}]);
+        await page.getByRole('button', {name: 'Pre-organize…'}).click();
+        for (const selector of ['.preorganize-library-warning', '#preorganize-not-library', '.preorganize-run']) {
+            const box = await page.locator(selector).first().boundingBox();
+            expect(box, selector).not.toBeNull();
+            expect(box.x + box.width, selector).toBeLessThanOrEqual(width + 1);
+        }
+        const warningShot = testInfo.outputPath(`preorganize-library-${theme}-${width}.png`);
+        await page.screenshot({path: warningShot, fullPage: true});
+        await testInfo.attach('preorganize-library', {path: warningShot, contentType: 'image/png'});
     });
 }

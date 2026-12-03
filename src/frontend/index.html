@@ -610,6 +610,16 @@
               {{else}}
                 <section class="preorganize-panel" aria-labelledby="preorganize-heading">
                   <h5 id="preorganize-heading" tabindex="-1">Pre-organize this folder</h5>
+                  <p class="preorganize-folders"><span>Your library: {{if preOrganizeLibrary}}<code>{{>preOrganizeLibrary}}</code>{{else}}not set{{/if}}</span> <span aria-hidden="true">·</span> <span>This folder: <code>{{>preOrganize.folder}}</code></span></p>
+                  {{if libraryWarning}}
+                    <div class="alert alert-warning preorganize-library-warning" role="alert">
+                      <p class="mb-2">{{>libraryWarning}}</p>
+                      <div class="form-check mb-0">
+                        <input class="form-check-input" type="checkbox" id="preorganize-not-library" {{if notLibrary}}checked{{/if}} {{if !movable}}disabled{{/if}}>
+                        <label class="form-check-label" for="preorganize-not-library">I know this is not my library</label>
+                      </div>
+                    </div>
+                  {{/if}}
                   <p>Files in <code>{{>preOrganize.folder}}</code> will be moved and renamed <strong>inside this folder</strong> with your library's organization settings. No files are deleted and nothing leaves the folder. Every move is written to a log next to slm.log.</p>
                   {{if preOrganize.conflicts.length}}
                     <div class="alert alert-danger preorganize-conflicts" role="alert">
@@ -634,7 +644,7 @@
                   {{/for}}
                   <p class="preorganize-untouched text-secondary">Left where they are: {{>untouched}}</p>
                   <div class="form-check">
-                    <input class="form-check-input" type="checkbox" id="preorganize-delete-empty" {{if deleteEmptyFolders}}checked{{/if}} {{if !canRun}}disabled{{/if}}>
+                    <input class="form-check-input" type="checkbox" id="preorganize-delete-empty" {{if deleteEmptyFolders}}checked{{/if}} {{if !movable}}disabled{{/if}}>
                     <label class="form-check-label" for="preorganize-delete-empty">Delete folders left empty afterwards (only inside this folder)</label>
                   </div>
                   <div class="preorganize-buttons">

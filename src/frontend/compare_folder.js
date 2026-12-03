@@ -103,6 +103,15 @@ export function preOrganizeUntouchedText(untouched) {
     return parts.length ? parts.join(", ") + "." : "Nothing.";
 }
 
+// The warning for a folder laid out like an organized library, or "".
+export function preOrganizeLibraryWarning(preview) {
+    if (!preview?.looks_like_library) return "";
+    const inFolders = Number(preview.games_in_folders) || 0;
+    const games = Number(preview.base_games) || 0;
+    return "This folder looks like an organized library: " + inFolders + " of " + plural(games, "game is", "games are") +
+        " already in a folder named with the title ID. Pre-organize would rename and move them. Check that this is not your library.";
+}
+
 export function preOrganizeConflictText(conflict) {
     let text = (conflict?.source || "") + " → " + (conflict?.destination || "") + ": " + (conflict?.reason || "conflict");
     if (conflict?.other_source && conflict.other_source !== conflict.source) text += " (also " + conflict.other_source + ")";

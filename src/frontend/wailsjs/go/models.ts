@@ -571,6 +571,10 @@ export namespace app {
 	    move_count: number;
 	    conflicts: PreOrganizeConflict[];
 	    untouched: PreOrganizeUntouched;
+	    library_folder: string;
+	    looks_like_library: boolean;
+	    games_in_folders: number;
+	    base_games: number;
 	    fingerprint: string;
 	
 	    static createFrom(source: any = {}) {
@@ -584,6 +588,10 @@ export namespace app {
 	        this.move_count = source["move_count"];
 	        this.conflicts = this.convertValues(source["conflicts"], PreOrganizeConflict);
 	        this.untouched = this.convertValues(source["untouched"], PreOrganizeUntouched);
+	        this.library_folder = source["library_folder"];
+	        this.looks_like_library = source["looks_like_library"];
+	        this.games_in_folders = source["games_in_folders"];
+	        this.base_games = source["base_games"];
 	        this.fingerprint = source["fingerprint"];
 	    }
 	

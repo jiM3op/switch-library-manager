@@ -52,6 +52,7 @@ import {
     normalizeCompareFilter,
     preOrganizeConflictText,
     preOrganizeGroupLabel,
+    preOrganizeLibraryWarning,
     preOrganizeResultText,
     preOrganizeRunLabel,
     preOrganizeUnavailableReason,
@@ -113,7 +114,7 @@ $(function () {
         // Compare tab: folder field, last result or error, and the status filter.
         // preOrganize is the plan being reviewed; notice is the last pre-organize outcome.
         compare: {folder: undefined, result: undefined, error: undefined, filter: "all", generation: undefined,
-            preOrganize: undefined, deleteEmptyFolders: false, notice: undefined},
+            preOrganize: undefined, deleteEmptyFolders: false, notLibrary: false, notice: undefined},
         // Pre-organize history on the Compare tab: the logs, the undo being
         // reviewed and the last undo outcome.
         history: {logs: undefined, loading: false, error: undefined, open: false, preview: undefined, deleteEmptyFolders: false, notice: undefined},
@@ -1511,7 +1512,7 @@ $(function () {
                 overlaps: (result?.overlaps || []).map(overlap => ({message: compareOverlapMessage(overlap)})),
                 notice: compare.notice,
                 preOrganizeUnavailable: preOrganizeUnavailableReason(result),
-                ...preOrganizeView(compare.preOrganize, compare.deleteEmptyFolders),
+                ...preOrganizeView(compare.preOrganize, compare.deleteEmptyFolders, compare.notLibrary),
                 filters: COMPARE_FILTERS.map(item => ({...item, count: counts[item.value], checked: item.value === filter}))
             }));
             const rows = result?.rows || [];
@@ -1664,7 +1665,7 @@ $(function () {
                 }};
             }).finally(() => {
                 // Files moved, so the comparison and the history are out of date.
-                state.compare = {...state.compare, result: undefined, preOrganize: undefined, deleteEmptyFolders: false, notice: undefined};
+                state.compare = {...state.compare, result: undefined, preOrganize: undefined, deleteEmptyFolders: false, notLibrary: false, notice: undefined};
                 state.history = {...state.history, preview: undefined, deleteEmptyFolders: false, open: true};
                 comparePending = false;
                 hideProgress();
@@ -1699,18 +1700,25 @@ $(function () {
             if (e.target instanceof HTMLElement && e.target.matches(".compare-history")) state.history.open = e.target.open;
         }, true);
 
-        function preOrganizeView(preview, deleteEmptyFolders) {
+        function preOrganizeView(preview, deleteEmptyFolders, notLibrary) {
             if (!preview) return {preOrganize: undefined};
             const conflicts = preview.conflicts || [];
+            const movable = !conflicts.length && Number(preview.move_count) > 0;
             return {
                 preOrganize: preview,
                 groups: (preview.groups || []).map(group => ({label: preOrganizeGroupLabel(group), moves: group.moves || []})),
                 conflicts: conflicts.map(conflict => ({text: preOrganizeConflictText(conflict)})),
                 conflictSummary: conflicts.length === 1 ? "1 file conflict" : conflicts.length + " file conflicts",
                 untouched: preOrganizeUntouchedText(preview.untouched),
-                canRun: !conflicts.length && Number(preview.move_count) > 0,
+                preOrganizeLibrary: preview.library_folder || "",
+                libraryWarning: preOrganizeLibraryWarning(preview),
+                // A folder that looks like a library runs only once the user
+                // confirms that it is not their library.
+                movable,
+                canRun: movable && (!preview.looks_like_library || Boolean(notLibrary)),
                 runLabel: preOrganizeRunLabel(preview),
-                deleteEmptyFolders
+                deleteEmptyFolders,
+                notLibrary: Boolean(notLibrary)
             };
         }
 
@@ -1724,7 +1732,7 @@ $(function () {
             const folder = state.compare.result?.folder;
             if (commandsBlocked() || openDialog() || !folder || preOrganizeUnavailableReason(state.compare.result)) return;
             comparePending = true;
-            state.compare = {...state.compare, notice: undefined, preOrganize: undefined, deleteEmptyFolders: false};
+            state.compare = {...state.compare, notice: undefined, preOrganize: undefined, deleteEmptyFolders: false, notLibrary: false};
             showProgress("Planning pre-organize...");
             let focus = ".compare-notice";
             return PreviewPreOrganize(folder).then(preview => {
@@ -1741,11 +1749,11 @@ $(function () {
 
         function requestPreOrganize() {
             const preview = state.compare.preOrganize;
-            if (commandsBlocked() || openDialog() || !preview || !preOrganizeView(preview).canRun) return;
+            if (commandsBlocked() || openDialog() || !preview || !preOrganizeView(preview, false, state.compare.notLibrary).canRun) return;
             comparePending = true;
             const generation = libraryDataGeneration;
             showProgress("Pre-organizing folder...");
-            return PreOrganize(preview.folder, preview.fingerprint, Boolean(state.compare.deleteEmptyFolders)).then(result => {
+            return PreOrganize(preview.folder, preview.fingerprint, Boolean(state.compare.deleteEmptyFolders), Boolean(state.compare.notLibrary)).then(result => {
                 state.compare = {
                     ...state.compare,
                     folder: result.comparison.folder,
@@ -1760,7 +1768,7 @@ $(function () {
                     notice: {kind: "danger", text: "Pre-organize did not finish: " + settingsErrorMessage(error) + " Select Compare to see the folder as it is now."}
                 };
             }).finally(() => {
-                state.compare = {...state.compare, preOrganize: undefined, deleteEmptyFolders: false};
+                state.compare = {...state.compare, preOrganize: undefined, deleteEmptyFolders: false, notLibrary: false};
                 comparePending = false;
                 hideProgress();
                 refreshCompareTab(".compare-notice");
@@ -1773,12 +1781,18 @@ $(function () {
 
         $("body").on("click", ".preorganize-cancel", () => {
             if (comparePending) return;
-            state.compare = {...state.compare, preOrganize: undefined, deleteEmptyFolders: false};
+            state.compare = {...state.compare, preOrganize: undefined, deleteEmptyFolders: false, notLibrary: false};
             refreshCompareTab(".compare-preorganize");
         });
 
         $("body").on("change", "#preorganize-delete-empty", e => {
             state.compare.deleteEmptyFolders = e.currentTarget.checked;
+        });
+
+        $("body").on("change", "#preorganize-not-library", e => {
+            if (comparePending) return;
+            state.compare.notLibrary = e.currentTarget.checked;
+            refreshCompareTab("#preorganize-not-library");
         });
 
         $("body").on("click", ".compare-show-log", () => {
@@ -1800,12 +1814,12 @@ $(function () {
             showProgress("Comparing folder with the library...");
             return CompareFolder(folder).then(result => {
                 state.compare = {...state.compare, folder: result.folder, result, error: undefined, generation,
-                    preOrganize: undefined, deleteEmptyFolders: false, notice: undefined};
+                    preOrganize: undefined, deleteEmptyFolders: false, notLibrary: false, notice: undefined};
                 state.settings.paths.last_compare_folder = result.folder;
                 if (state.settingsDraft) state.settingsDraft.paths.last_compare_folder = result.folder;
             }).catch(error => {
                 state.compare = {...state.compare, result: undefined, error: settingsErrorMessage(error),
-                    preOrganize: undefined, deleteEmptyFolders: false, notice: undefined};
+                    preOrganize: undefined, deleteEmptyFolders: false, notLibrary: false, notice: undefined};
             }).finally(() => {
                 comparePending = false;
                 hideProgress();

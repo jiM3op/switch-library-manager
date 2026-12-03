@@ -54,8 +54,8 @@ export function OrganizeLibrary() {
   return window['go']['app']['App']['OrganizeLibrary']();
 }
 
-export function PreOrganize(arg1, arg2, arg3) {
-  return window['go']['app']['App']['PreOrganize'](arg1, arg2, arg3);
+export function PreOrganize(arg1, arg2, arg3, arg4) {
+  return window['go']['app']['App']['PreOrganize'](arg1, arg2, arg3, arg4);
 }
 
 export function PreviewPreOrganize(arg1) {

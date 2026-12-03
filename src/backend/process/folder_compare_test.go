@@ -325,3 +325,49 @@ func sameOverlaps(got, want []FolderOverlap) bool {
 	}
 	return true
 }
+
+func TestOrganizedLibraryShareCountsBaseGamesInTitleIDFolders(t *testing.T) {
+	titles := map[string]*db.SwitchGameFiles{}
+	add := func(prefix, folder string, split bool) {
+		base := compareRecord(compareFile(folder, "game.nsp", 1), prefix+"000", 0)
+		game := compareGame(&base)
+		game.IsSplit = split
+		titles[prefix] = game
+	}
+	add("0100000000010", filepath.Join("lib", "One - [0100000000010000]"), false)
+	add("0100000000020", filepath.Join("lib", "Two [0100000000020000]", "Two.nsp"), true)
+	add("0100000000030", filepath.Join("lib", "Three [0100000000030000]"), true)
+	add("01000000000A0", filepath.Join("lib", "Upper [01000000000a0000]"), false)
+	add("0100000000040", filepath.Join("lib", "Wrong ID [0100000000050000]"), false)
+	add("0100000000060", "lib", false)
+	titles["0100000000070"] = compareGame(nil) // updates only
+	titles["0100000000080"] = nil
+
+	inFolders, bases := OrganizedLibraryShare(compareLocalDB(titles, nil))
+	if inFolders != 4 || bases != 6 {
+		t.Fatalf("OrganizedLibraryShare = %d of %d, want 4 of 6", inFolders, bases)
+	}
+	if in, all := OrganizedLibraryShare(nil); in != 0 || all != 0 {
+		t.Fatalf("OrganizedLibraryShare(nil) = %d of %d", in, all)
+	}
+}
+
+func TestLooksLikeOrganizedLibraryNeedsEnoughGamesAndAMajority(t *testing.T) {
+	cases := []struct {
+		in, bases int
+		want      bool
+	}{
+		{0, 0, false},
+		{9, 9, false},
+		{10, 10, true},
+		{6, 10, true},
+		{5, 10, false},
+		{501, 1000, true},
+		{500, 1000, false},
+	}
+	for _, tc := range cases {
+		if got := LooksLikeOrganizedLibrary(tc.in, tc.bases); got != tc.want {
+			t.Errorf("LooksLikeOrganizedLibrary(%d, %d) = %v, want %v", tc.in, tc.bases, got, tc.want)
+		}
+	}
+}

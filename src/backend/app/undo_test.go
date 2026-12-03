@@ -16,7 +16,7 @@ func (f compareFixture) preOrganizeDownloads(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := f.app.PreOrganize(f.downloads, preview.Fingerprint, true)
+	result, err := f.app.PreOrganize(f.downloads, preview.Fingerprint, true, false)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -129,6 +129,14 @@ type PreOrganizePreview struct {
 	MoveCount int                   `json:"move_count"`
 	Conflicts []PreOrganizeConflict `json:"conflicts"`
 	Untouched PreOrganizeUntouched  `json:"untouched"`
+	// LibraryFolder is the configured library folder, shown next to Folder so
+	// the two cannot be confused.
+	LibraryFolder string `json:"library_folder"`
+	// LooksLikeLibrary is true when most base games are already in per-game
+	// folders named with their title ID. PreOrganize then needs notLibrary.
+	LooksLikeLibrary bool `json:"looks_like_library"`
+	GamesInFolders   int  `json:"games_in_folders"`
+	BaseGames        int  `json:"base_games"`
 	// Fingerprint must be passed back to PreOrganize unchanged.
 	Fingerprint string `json:"fingerprint"`
 }

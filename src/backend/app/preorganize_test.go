@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -95,14 +96,14 @@ func TestPreOrganizePreviewsThenMovesOnlyInsideTheCompareFolder(t *testing.T) {
 		t.Fatalf("preview changed files: %v", got)
 	}
 
-	if _, err := fixture.app.PreOrganize(fixture.downloads, "stale", false); err == nil || !strings.Contains(err.Error(), "changed since the preview") {
+	if _, err := fixture.app.PreOrganize(fixture.downloads, "stale", false, false); err == nil || !strings.Contains(err.Error(), "changed since the preview") {
 		t.Fatalf("stale fingerprint err = %v", err)
 	}
 	if got := listTree(t, fixture.downloads); strings.Join(got, "|") != strings.Join(downloadsBefore, "|") {
 		t.Fatalf("refused run changed files: %v", got)
 	}
 
-	result, err := fixture.app.PreOrganize(fixture.downloads, preview.Fingerprint, true)
+	result, err := fixture.app.PreOrganize(fixture.downloads, preview.Fingerprint, true, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +171,7 @@ func TestPreOrganizeRefusesUnsafeOrChangedFolders(t *testing.T) {
 		if _, err := fixture.app.PreviewPreOrganize(folder); err == nil || !strings.Contains(err.Error(), "overlaps the library folder") {
 			t.Fatalf("%s: err = %v", name, err)
 		}
-		if _, err := fixture.app.PreOrganize(folder, "", false); err == nil || !strings.Contains(err.Error(), "overlaps the library folder") {
+		if _, err := fixture.app.PreOrganize(folder, "", false, false); err == nil || !strings.Contains(err.Error(), "overlaps the library folder") {
 			t.Fatalf("%s: run err = %v", name, err)
 		}
 	}
@@ -184,7 +185,7 @@ func TestPreOrganizeRefusesUnsafeOrChangedFolders(t *testing.T) {
 	if err := os.WriteFile(added, []byte("synthetic"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := fixture.app.PreOrganize(fixture.downloads, preview.Fingerprint, false); err == nil || !strings.Contains(err.Error(), "changed since the preview") {
+	if _, err := fixture.app.PreOrganize(fixture.downloads, preview.Fingerprint, false, false); err == nil || !strings.Contains(err.Error(), "changed since the preview") {
 		t.Fatalf("changed folder err = %v", err)
 	}
 	if _, err := os.Stat(added); err != nil {
@@ -248,5 +249,85 @@ func TestRelativeToFolderKeepsOutsidePaths(t *testing.T) {
 	}
 	if got := relativeToFolder(folder, ""); got != "" {
 		t.Fatalf("empty = %q", got)
+	}
+}
+
+func TestPreOrganizeAsksBeforeTouchingAFolderThatLooksLikeALibrary(t *testing.T) {
+	fixture := newCompareFixture(t)
+	fixture.usePreOrganizeSettings(t, preOrganizeLayout())
+	fixture.loadLibrary(t)
+
+	// A second, already organized copy of a library: every game in its own
+	// "Name - [ID]" folder, as the owner's folder template made them.
+	copyFolder := filepath.Join(fixture.base, "other-drive")
+	for i := 1; i <= 10; i++ {
+		id := fmt.Sprintf("01000000001%02d000", i)
+		folder := filepath.Join(copyFolder, fmt.Sprintf("Game %d - [%s]", i, id))
+		if err := os.MkdirAll(folder, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(folder, fmt.Sprintf("Game %d [%s][v0].nsp", i, id)), []byte("synthetic"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before := listTree(t, copyFolder)
+
+	preview, err := fixture.app.PreviewPreOrganize(copyFolder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !preview.LooksLikeLibrary || preview.GamesInFolders != 10 || preview.BaseGames != 10 || preview.LibraryFolder != fixture.library {
+		t.Fatalf("preview = looks %v, %d of %d, library %q", preview.LooksLikeLibrary, preview.GamesInFolders, preview.BaseGames, preview.LibraryFolder)
+	}
+	if _, err := fixture.app.PreOrganize(copyFolder, preview.Fingerprint, true, false); err == nil || !strings.Contains(err.Error(), "looks like an organized library (10 of 10 games") {
+		t.Fatalf("unconfirmed err = %v", err)
+	}
+	if got := listTree(t, copyFolder); strings.Join(got, "|") != strings.Join(before, "|") {
+		t.Fatalf("refused run changed the folder:\n%v\nwant\n%v", got, before)
+	}
+	if logs, _ := filepath.Glob(filepath.Join(fixture.base, "pre-organize-*.log")); len(logs) != 0 {
+		t.Fatalf("logs written for a refused run: %v", logs)
+	}
+
+	result, err := fixture.app.PreOrganize(copyFolder, preview.Fingerprint, true, true)
+	if err != nil {
+		t.Fatalf("confirmed run: %v", err)
+	}
+	if result.Moved != preview.MoveCount || result.Moved == 0 {
+		t.Fatalf("confirmed run moved %d, preview planned %d", result.Moved, preview.MoveCount)
+	}
+
+	// The small fixture folder is not mistaken for a library.
+	small, err := fixture.app.PreviewPreOrganize(fixture.downloads)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if small.LooksLikeLibrary || small.BaseGames != 3 || small.GamesInFolders != 0 {
+		t.Fatalf("small folder = looks %v, %d of %d", small.LooksLikeLibrary, small.GamesInFolders, small.BaseGames)
+	}
+}
+
+func TestPreOrganizeRefusesWithoutALibraryFolder(t *testing.T) {
+	fixture := newCompareFixture(t)
+	fixture.usePreOrganizeSettings(t, preOrganizeLayout())
+	fixture.loadLibrary(t)
+	stored, err := settings.ReadSettings(fixture.base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	updated := *stored
+	updated.Paths.LibraryFolder = "  "
+	if err := settings.SaveSettingsWithError(&updated, fixture.base); err != nil {
+		t.Fatal(err)
+	}
+	before := listTree(t, fixture.downloads)
+	if _, err := fixture.app.PreviewPreOrganize(fixture.downloads); err == nil || !strings.Contains(err.Error(), "no library folder is set") {
+		t.Fatalf("preview err = %v", err)
+	}
+	if _, err := fixture.app.PreOrganize(fixture.downloads, "", false, true); err == nil || !strings.Contains(err.Error(), "no library folder is set") {
+		t.Fatalf("run err = %v", err)
+	}
+	if got := listTree(t, fixture.downloads); strings.Join(got, "|") != strings.Join(before, "|") {
+		t.Fatalf("refused run changed the folder")
 	}
 }

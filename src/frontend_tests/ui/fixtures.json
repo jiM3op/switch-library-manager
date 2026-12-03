@@ -744,6 +744,10 @@
       "split_content": 0,
       "unrecognized": 1
     },
+    "library_folder": "/synthetic/library",
+    "looks_like_library": false,
+    "games_in_folders": 0,
+    "base_games": 0,
     "fingerprint": "synthetic-fingerprint"
   },
   "blockedPreOrganize": {
@@ -777,7 +781,45 @@
       "split_content": 0,
       "unrecognized": 0
     },
+    "library_folder": "/synthetic/library",
+    "looks_like_library": false,
+    "games_in_folders": 0,
+    "base_games": 0,
     "fingerprint": "synthetic-blocked-fingerprint"
+  },
+  "libraryLikePreOrganize": {
+    "folder": "/synthetic/downloads",
+    "groups": [
+      {
+        "category": "new_game",
+        "folder": "",
+        "moves": [
+          {
+            "from": "Distant Demo - [0100000000040000]/Distant Demo [0100000000040000][v0].nsp",
+            "to": "Distant Demo [0100000000040000]/Distant Demo [0100000000040000][v0].nsp"
+          },
+          {
+            "from": "Elm Escape - [0100000000050000]/Elm Escape [0100000000050000][v0].nsz",
+            "to": "Elm Escape [0100000000050000]/Elm Escape [0100000000050000][v0].nsz"
+          }
+        ]
+      }
+    ],
+    "move_count": 2,
+    "conflicts": [],
+    "untouched": {
+      "in_library": 0,
+      "duplicates": 0,
+      "old_updates": 0,
+      "no_base_game": 0,
+      "split_content": 0,
+      "unrecognized": 0
+    },
+    "library_folder": "/synthetic/library",
+    "looks_like_library": true,
+    "games_in_folders": 11,
+    "base_games": 12,
+    "fingerprint": "synthetic-library-like-fingerprint"
   },
   "preOrganizeResult": {
     "moved": 3,

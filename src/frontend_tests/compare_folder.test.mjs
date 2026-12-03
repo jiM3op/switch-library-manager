@@ -11,6 +11,7 @@ import {
     normalizeCompareFilter,
     preOrganizeConflictText,
     preOrganizeGroupLabel,
+    preOrganizeLibraryWarning,
     preOrganizeResultText,
     preOrganizeRunLabel,
     preOrganizeUnavailableReason,
@@ -85,4 +86,12 @@ test("pre-organize texts count untouched files, conflicts, moves and results", (
     assert.equal(preOrganizeResultText({moved: 0}), "Nothing needed moving.");
     assert.equal(preOrganizeResultText({moved: 1}), "1 file was moved and renamed inside the folder. No files were deleted.");
     assert.equal(preOrganizeResultText({moved: 3}), "3 files were moved and renamed inside the folder. No files were deleted.");
+});
+
+test("pre-organize warns only about folders that look like a library", () => {
+    assert.equal(preOrganizeLibraryWarning(undefined), "");
+    assert.equal(preOrganizeLibraryWarning({looks_like_library: false, games_in_folders: 9, base_games: 10}), "");
+    assert.equal(preOrganizeLibraryWarning({looks_like_library: true, games_in_folders: 812, base_games: 840}),
+        "This folder looks like an organized library: 812 of 840 games are already in a folder named with the title ID. " +
+        "Pre-organize would rename and move them. Check that this is not your library.");
 });

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -17,25 +18,32 @@ func (a *App) PreviewPreOrganize(folder string) (PreOrganizePreview, error) {
 	a.state.mu.Lock()
 	defer a.state.mu.Unlock()
 
-	folder, _, plan, err := a.planPreOrganizeLocked(folder)
+	folder, settingsObj, plan, err := a.planPreOrganizeLocked(folder)
 	if err != nil {
 		return PreOrganizePreview{}, err
 	}
-	return preOrganizePreview(folder, plan), nil
+	preview := preOrganizePreview(folder, plan)
+	preview.LibraryFolder = settingsObj.Paths.LibraryFolder
+	return preview, nil
 }
 
 // PreOrganize scans folder afresh, rebuilds the plan and runs it only when it
 // matches the previewed fingerprint. Files are moved and renamed inside folder
 // only; nothing is deleted except, when deleteEmptyFolders is set, folders
 // left empty inside it. Each move is logged to a pre-organize-*.log file next
-// to slm.log. The library and its snapshot are not changed.
-func (a *App) PreOrganize(folder string, fingerprint string, deleteEmptyFolders bool) (PreOrganizeResult, error) {
+// to slm.log. The library and its snapshot are not changed. A folder that
+// looks like an organized library is only pre-organized when notLibrary
+// confirms it is not the user's library.
+func (a *App) PreOrganize(folder string, fingerprint string, deleteEmptyFolders bool, notLibrary bool) (PreOrganizeResult, error) {
 	a.state.mu.Lock()
 	defer a.state.mu.Unlock()
 
 	folder, settingsObj, plan, err := a.planPreOrganizeLocked(folder)
 	if err != nil {
 		return PreOrganizeResult{}, err
+	}
+	if plan.LooksLikeLibrary && !notLibrary {
+		return PreOrganizeResult{}, fmt.Errorf("pre-organize refused: %q looks like an organized library (%d of %d games are in their own title ID folder); confirm that it is not your library", folder, plan.GamesInFolders, plan.BaseGames)
 	}
 	if plan.Fingerprint != fingerprint {
 		return PreOrganizeResult{}, fmt.Errorf("the folder %q changed since the preview; preview again before pre-organizing", folder)
@@ -66,6 +74,10 @@ func (a *App) PreOrganize(folder string, fingerprint string, deleteEmptyFolders 
 type scannedPreOrganizePlan struct {
 	process.PreOrganizePlan
 	Scanned *db.LocalSwitchFilesDB
+	// GamesInFolders and BaseGames describe the folder's layout.
+	GamesInFolders   int
+	BaseGames        int
+	LooksLikeLibrary bool
 }
 
 // planPreOrganizeLocked checks folder, scans it without changing the library
@@ -74,6 +86,9 @@ func (a *App) planPreOrganizeLocked(folder string) (string, *settings.AppSetting
 	folder, settingsObj, err := a.prepareCompareLocked(folder)
 	if err != nil {
 		return "", nil, scannedPreOrganizePlan{}, err
+	}
+	if strings.TrimSpace(settingsObj.Paths.LibraryFolder) == "" {
+		return "", nil, scannedPreOrganizePlan{}, errors.New("pre-organize refused: no library folder is set; set it in Settings first")
 	}
 	// Refuse an overlapping folder before scanning it.
 	overlaps, err := process.FolderOverlaps(folder, libraryFolders(settingsObj))
@@ -91,7 +106,14 @@ func (a *App) planPreOrganizeLocked(folder string) (string, *settings.AppSetting
 	if err != nil {
 		return "", nil, scannedPreOrganizePlan{}, err
 	}
-	return folder, settingsObj, scannedPreOrganizePlan{PreOrganizePlan: plan, Scanned: scanned}, nil
+	inFolders, bases := process.OrganizedLibraryShare(scanned)
+	return folder, settingsObj, scannedPreOrganizePlan{
+		PreOrganizePlan:  plan,
+		Scanned:          scanned,
+		GamesInFolders:   inFolders,
+		BaseGames:        bases,
+		LooksLikeLibrary: process.LooksLikeOrganizedLibrary(inFolders, bases),
+	}, nil
 }
 
 var preOrganizeGroupFolders = map[process.PreOrganizeCategory]string{
@@ -114,7 +136,10 @@ func preOrganizePreview(folder string, plan scannedPreOrganizePlan) PreOrganizeP
 			SplitContent: plan.Untouched.SplitContent,
 			Unrecognized: plan.Untouched.Unrecognized,
 		},
-		Fingerprint: plan.Fingerprint,
+		LooksLikeLibrary: plan.LooksLikeLibrary,
+		GamesInFolders:   plan.GamesInFolders,
+		BaseGames:        plan.BaseGames,
+		Fingerprint:      plan.Fingerprint,
 	}
 	// plan.Moves is sorted by category, so each category is one run.
 	for _, move := range plan.Moves {
